@@ -1,0 +1,136 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NegativePro.App.ViewModels"
+        xmlns:controls="using:NegativePro.App.Controls"
+        x:Class="NegativePro.App.Views.ProfileManagerWindow"
+        x:DataType="vm:ProfileManagerViewModel"
+        Title="Filmprofiler"
+        Width="1180" Height="760" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterOwner">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Opacity" Value="0.75" />
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+        <Style Selector="Button.armed">
+            <Setter Property="Background" Value="#FFC42B1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.armed:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#FFD83B2B" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Footer: what just happened, and close -->
+        <Border DockPanel.Dock="Bottom" Padding="14,8" BorderThickness="0,1,0,0" BorderBrush="#33808080">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Message}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Stäng" Click="OnClose" Margin="12,0,0,0" MinWidth="90" HorizontalContentAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Profiles -->
+        <Border DockPanel.Dock="Left" Width="290" Padding="14" BorderThickness="0,0,1,0" BorderBrush="#33808080">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Classes="heading" Text="Profiler" />
+                <Button DockPanel.Dock="Bottom" Content="Ta bort" Command="{Binding DeleteProfileCommand}" Margin="0,10,0,0"
+                        Classes.armed="{Binding IsDeleteArmed}"
+                        ToolTip.Tip="Tar bort den valda profilen (klicka två gånger). Bilder som använder den behåller sina inställningar." />
+                <Panel>
+                    <ListBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ProfileInfo">
+                                <StackPanel Spacing="2" Margin="0,2">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding Description}" FontSize="11" Opacity="0.65" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock Text="Inga profiler än." IsVisible="{Binding HasNoProfiles}" Opacity="0.5"
+                               HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,20,0,0" />
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <!-- New profile -->
+        <TabControl Margin="10,6,10,0">
+            <TabItem Header="Från färgkarta">
+                <Grid ColumnDefinitions="180,*" RowDefinitions="*,Auto" Margin="0,8,0,8">
+                    <!-- Frames of the catalog -->
+                    <ListBox Grid.RowSpan="2" ItemsSource="{Binding ChartFrames}" SelectedItem="{Binding SelectedChartFrame}" Margin="0,0,10,0">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FrameItem">
+                                <StackPanel Spacing="3" Margin="0,2">
+                                    <Panel Height="90">
+                                        <Border Background="#22808080" CornerRadius="3">
+                                            <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                                        </Border>
+                                        <Border IsVisible="{Binding HasChart}" Background="#DD1E7A2E" ToolTip.Tip="Har en markerad karta." CornerRadius="3" Padding="5,1"
+                                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4">
+                                            <TextBlock Text="✓ Karta" FontSize="10" FontWeight="SemiBold" Foreground="White" />
+                                        </Border>
+                                    </Panel>
+                                    <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <!-- The negative: drag the chart rectangle here -->
+                    <Border Grid.Column="1" Background="#FF1A1A1A" CornerRadius="4" ClipToBounds="True">
+                        <Panel>
+                            <controls:PreviewCanvas Margin="8" Source="{Binding ChartImage}" Version="{Binding ChartImageVersion}"
+                                                    Tool="ColorChecker" ChartArea="{Binding ShownChartArea}"
+                                                    ChartColumns="{Binding ChartColumns}" ChartRows="{Binding ChartRows}"
+                                                    SelectionCommand="{Binding MarkChartCommand}" />
+                            <TextBlock Text="Läser bilden …" IsVisible="{Binding IsLoadingChartImage}" Opacity="0.6"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Panel>
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="8" Margin="0,10,0,0">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <TextBlock Text="Karta" VerticalAlignment="Center" Margin="0,0,10,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Charts}" SelectedItem="{Binding SelectedChart}" HorizontalAlignment="Stretch" />
+                            <Button Grid.Column="2" Content="Importera referensfil…" Command="{Binding ImportChartCommand}" Margin="8,0,0,0"
+                                    ToolTip.Tip="Lägg till en karta från tillverkarens referensdata (CGATS-textfil med Lab-, XYZ- eller RGB-värden), t.ex. Datacolor SpyderCheckr, Calibrite Digital SG eller ett IT8-mål." />
+                        </Grid>
+                        <TextBlock Classes="label" Text="{Binding ChartDescription}" TextWrapping="Wrap" />
+                        <TextBlock Classes="label" TextWrapping="Wrap"
+                                   Text="Välj kartan ovan och en bild där den är fotograferad. Dra en ruta från hörn till hörn över kartans rutor, utan ramen runt dem. Kartan får ligga åt vilket håll som helst. Gör samma sak i varje exponering av kartan. Mät gärna filmbasen på rullen först." />
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="{Binding ChartSummary}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Button Grid.Column="1" Content="Ta bort markering" Command="{Binding ClearChartCommand}" Margin="10,0,0,0" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding CalibrationName}" Watermark="Namn på profilen, t.ex. Ektar 100" />
+                            <Button Grid.Column="1" Content="Skapa profil" Classes="accent" Command="{Binding CreateCalibrationCommand}" Margin="8,0,0,0"
+                                    ToolTip.Tip="Mäter alla markerade färgkartor. Finns en profil med samma namn behåller den sitt utseende och får den nya kalibreringen." />
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+            </TabItem>
+
+            <TabItem Header="Från aktuell bild">
+                <StackPanel Spacing="10" Margin="0,12,0,0" MaxWidth="560" HorizontalAlignment="Left">
+                    <TextBlock Text="{Binding CurrentFrameText}" TextWrapping="Wrap" />
+                    <TextBlock Classes="label" TextWrapping="Wrap"
+                               Text="Bra för ett eget utseende: justera en bild tills den ser ut som du vill och spara det som profil. Finns en profil med samma namn skrivs dess utseende över (en kalibrering följer med från bilden)." />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Text="{Binding FrameProfileName}" Watermark="Namn på profilen, t.ex. Portra 400" />
+                        <Button Grid.Column="1" Content="Spara profil" Classes="accent" Command="{Binding SaveFromFrameCommand}" Margin="8,0,0,0" />
+                    </Grid>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

@@ -1,0 +1,78 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:NegativePro.App.ViewModels"
+        xmlns:views="using:NegativePro.App.Views"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="850"
+        x:Class="NegativePro.App.Views.MainWindow"
+        x:DataType="vm:ShellViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Width="1280" Height="800" MinWidth="1000" MinHeight="600" WindowState="Maximized"
+        WindowStartupLocation="CenterScreen"
+        Title="{Binding WindowTitle}">
+
+    <Design.DataContext>
+        <vm:ShellViewModel />
+    </Design.DataContext>
+
+    <Window.KeyBindings>
+        <KeyBinding Gesture="PageDown" Command="{Binding Active.NextFrameCommand}" />
+        <KeyBinding Gesture="PageUp" Command="{Binding Active.PreviousFrameCommand}" />
+        <KeyBinding Gesture="Ctrl+O" Command="{Binding Active.OpenFilesCommand}" />
+        <KeyBinding Gesture="Ctrl+E" Command="{Binding Active.ExportCurrentCommand}" />
+        <KeyBinding Gesture="Escape" Command="{Binding Active.CancelExportCommand}" />
+        <KeyBinding Gesture="L" Command="{Binding Active.ToggleLoupeCommand}" />
+        <KeyBinding Gesture="O" Command="{Binding Active.ToggleOriginalCommand}" />
+        <KeyBinding Gesture="F" Command="{Binding Active.ToggleFavoriteCommand}" />
+        <KeyBinding Gesture="K" Command="{Binding Active.ConvertCommand}" />
+        <KeyBinding Gesture="P" Command="{Binding Active.OpenProfileManagerCommand}" />
+        <KeyBinding Gesture="D0" Command="{Binding Active.SetRatingCommand}" CommandParameter="0" />
+        <KeyBinding Gesture="D1" Command="{Binding Active.SetRatingCommand}" CommandParameter="1" />
+        <KeyBinding Gesture="D2" Command="{Binding Active.SetRatingCommand}" CommandParameter="2" />
+        <KeyBinding Gesture="D3" Command="{Binding Active.SetRatingCommand}" CommandParameter="3" />
+        <KeyBinding Gesture="D4" Command="{Binding Active.SetRatingCommand}" CommandParameter="4" />
+        <KeyBinding Gesture="D5" Command="{Binding Active.SetRatingCommand}" CommandParameter="5" />
+        <KeyBinding Gesture="NumPad0" Command="{Binding Active.SetRatingCommand}" CommandParameter="0" />
+        <KeyBinding Gesture="NumPad1" Command="{Binding Active.SetRatingCommand}" CommandParameter="1" />
+        <KeyBinding Gesture="NumPad2" Command="{Binding Active.SetRatingCommand}" CommandParameter="2" />
+        <KeyBinding Gesture="NumPad3" Command="{Binding Active.SetRatingCommand}" CommandParameter="3" />
+        <KeyBinding Gesture="NumPad4" Command="{Binding Active.SetRatingCommand}" CommandParameter="4" />
+        <KeyBinding Gesture="NumPad5" Command="{Binding Active.SetRatingCommand}" CommandParameter="5" />
+        <KeyBinding Gesture="B" Command="{Binding Active.ToggleBrushCommand}" />
+        <KeyBinding Gesture="M" Command="{Binding Active.ToggleLayerMaskCommand}" />
+        <KeyBinding Gesture="OemComma" Command="{Binding Active.BrushSmallerCommand}" />
+        <KeyBinding Gesture="OemPeriod" Command="{Binding Active.BrushBiggerCommand}" />
+        <KeyBinding Gesture="Ctrl+Z" Command="{Binding Active.UndoStrokeCommand}" />
+        <KeyBinding Gesture="Ctrl+Alt+D1" Command="{Binding ShowNegativeCommand}" />
+        <KeyBinding Gesture="Ctrl+Alt+D2" Command="{Binding ShowPhotoCommand}" />
+    </Window.KeyBindings>
+
+    <Window.Styles>
+        <Style Selector="TabStrip.workspaces TabStripItem">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Padding" Value="14,4" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <!-- Workspace switcher -->
+        <Border DockPanel.Dock="Top" Padding="8,2" Background="#FF161616" BorderThickness="0,0,0,1" BorderBrush="#33808080">
+            <TabStrip Classes="workspaces" SelectedIndex="{Binding ActiveIndex}" AutoScrollToSelectedItem="False">
+                <TabStripItem Content="Negativ" ToolTip.Tip="Konvertera filmnegativ och dia till positiv (Ctrl+Alt+1)" />
+                <TabStripItem Content="Foto" ToolTip.Tip="Bildkorrigering av vanliga digitala bilder (Ctrl+Alt+2)" />
+                <TabStrip.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </TabStrip.ItemsPanel>
+            </TabStrip>
+        </Border>
+
+        <Panel>
+            <views:WorkspaceView x:Name="NegativeView" DataContext="{Binding Negative}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsNegativeActive}" />
+            <views:WorkspaceView x:Name="PhotoView" DataContext="{Binding Photo}" IsVisible="{Binding $parent[Window].((vm:ShellViewModel)DataContext).IsPhotoActive}" />
+        </Panel>
+    </DockPanel>
+</Window>

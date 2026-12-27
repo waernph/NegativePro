@@ -1,0 +1,845 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:NegativePro.App.ViewModels"
+             xmlns:controls="using:NegativePro.App.Controls"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d" d:DesignWidth="1400" d:DesignHeight="850"
+             x:Class="NegativePro.App.Views.WorkspaceView"
+             x:DataType="vm:MainViewModel">
+
+    <Design.DataContext>
+        <vm:MainViewModel />
+    </Design.DataContext>
+
+    <UserControl.Styles>
+        <Style Selector="TextBlock.section">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,14,0,4" />
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="Opacity" Value="0.75" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Expander">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="12,6,12,10" />
+        </Style>
+        <Style Selector="Slider">
+            <Setter Property="Margin" Value="0,-6,0,-4" />
+        </Style>
+        <Style Selector="Border.grip">
+            <Setter Property="Width" Value="7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="SizeWestEast" />
+            <Setter Property="ZIndex" Value="1" />
+        </Style>
+        <Style Selector="Border.grip:pointerover">
+            <Setter Property="Background" Value="#40A0A0A0" />
+        </Style>
+
+        <!-- Eye toggles: switched-off adjustments are dimmed but stay editable -->
+        <Style Selector=":is(Control).off Slider, :is(Control).off TextBlock, :is(Control).off controls|CurveEditor">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+        <Style Selector="controls|EyeToggle, controls|FavoriteToggle">
+            <Setter Property="Padding" Value="4,2" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="controls|EyeToggle:pointerover, controls|FavoriteToggle:pointerover">
+            <Setter Property="Background" Value="#26FFFFFF" />
+        </Style>
+        <Style Selector="controls|EyeToggle:pressed, controls|FavoriteToggle:pressed">
+            <Setter Property="Background" Value="#40FFFFFF" />
+        </Style>
+        <Style Selector="controls|ResetDot">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,-2,0,2" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="Transparent" Width="22" Height="10">
+                        <Ellipse Width="5" Height="5" Fill="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="controls|ResetDot:pointerover /template/ Ellipse">
+            <Setter Property="Fill" Value="#FFF5C242" />
+            <Setter Property="Width" Value="7" />
+            <Setter Property="Height" Value="7" />
+        </Style>        <Style Selector="TabStrip.channels TabStripItem">
+            <Setter Property="Padding" Value="6,2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="Button.swatch">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,0,5,5" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="BorderBrush" Value="#60FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.swatch:pointerover /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="White" />
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+        </Style>
+        <Style Selector="Button.armed">
+            <Setter Property="Background" Value="#FFC42B1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.armed:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#FFD83B2B" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="TabStrip.scopes TabStripItem">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="5,2" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Margin" Value="0" />
+        </Style>
+    </UserControl.Styles>
+
+    <DockPanel>
+        <!-- Toolbar -->
+        <Border DockPanel.Dock="Top" Padding="8" BorderThickness="0,0,0,1" BorderBrush="#33808080">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <Button Content="Katalog…" Command="{Binding ChooseCatalogCommand}"
+                        ToolTip.Tip="{Binding CatalogFolder, StringFormat='Öppna eller skapa en katalog. Nu: {0}'}" />
+                <Button Content="Öppna filer…" Command="{Binding OpenFilesCommand}" ToolTip.Tip="Importera filer till katalogen (Ctrl+O). Filerna ligger kvar där de är." />
+                <Button Content="Öppna mapp…" Command="{Binding OpenFolderCommand}" ToolTip.Tip="Importera alla bilder i en mapp till katalogen." />
+                <Separator Width="1" Height="24" Margin="6,0" />
+                <Button Content="⟲" Command="{Binding RotateLeftCommand}" ToolTip.Tip="Rotera vänster" IsEnabled="{Binding HasSelection}" />
+                <Button Content="⟳" Command="{Binding RotateRightCommand}" ToolTip.Tip="Rotera höger" IsEnabled="{Binding HasSelection}" />
+                <Button Content="⇋" Command="{Binding FlipCommand}" ToolTip.Tip="Spegelvänd (om negativet fotats från emulsionssidan)" IsEnabled="{Binding HasSelection}" />
+                <Separator Width="1" Height="24" Margin="6,0" />
+                <ToggleButton Content="Original" IsChecked="{Binding ShowOriginal}" IsEnabled="{Binding IsSelectedConverted}"
+                              ToolTip.Tip="Visa filen som den är, utan konvertering eller justeringar (O)" />
+                <Separator Width="1" Height="24" Margin="6,0" />
+                <ToggleButton Content="Beskär" IsChecked="{Binding IsCropTool}" IsEnabled="{Binding HasSelection}" />
+                <ToggleButton Content="Filmbas" IsChecked="{Binding IsFilmBaseTool}" IsEnabled="{Binding HasSelection}" IsVisible="{Binding IsNegativeWorkspace}" />
+                <ToggleButton Content="Gråpunkt" IsChecked="{Binding IsGreyPointTool}" IsEnabled="{Binding HasSelection}"
+                              ToolTip.Tip="Klicka på något som ska vara neutralgrått för att sätta färgbalansen." />
+                <ToggleButton Content="Pensel" IsChecked="{Binding IsBrushTool}" IsEnabled="{Binding HasSelection}" IsVisible="{Binding IsPhotoWorkspace}"
+                              ToolTip.Tip="Måla masken för det valda justeringslagret (B). Alt = sudda." />
+                <Separator Width="1" Height="24" Margin="6,0" />
+                <Button Content="Anpassa" Click="OnZoomFit" ToolTip.Tip="Hela bilden (Ctrl+0, eller dubbelklick)" IsEnabled="{Binding HasSelection}" />
+                <Button Content="100 %" Click="OnZoomActual" ToolTip.Tip="En bildpunkt per skärmpunkt (Ctrl+1)" IsEnabled="{Binding HasSelection}" />
+                <TextBlock Text="{Binding #PreviewCanvas.ZoomText}" VerticalAlignment="Center" MinWidth="110" Margin="4,0" Opacity="0.75" />
+                <ToggleButton Content="Lupp" IsChecked="{Binding LoupeEnabled}" IsEnabled="{Binding HasSelection}" ToolTip.Tip="Förstoringsglas som följer musen (L)" />
+                <ComboBox ItemsSource="{Binding LoupeZooms}" SelectedIndex="{Binding LoupeZoomIndex}" IsEnabled="{Binding LoupeEnabled}" MinWidth="90" />
+                <TextBlock Text="{Binding ToolHint}" VerticalAlignment="Center" Margin="10,0,0,0" Opacity="0.75" />
+            </StackPanel>
+        </Border>
+
+        <!-- Status bar -->
+        <Border DockPanel.Dock="Bottom" Padding="10,6" BorderThickness="0,1,0,0" BorderBrush="#33808080">
+            <Grid ColumnDefinitions="*,Auto,Auto">
+                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Grid.Column="1" Width="200" Margin="10,0"
+                             Value="{Binding ProgressValue}" IsVisible="{Binding IsExporting}" />
+                <ProgressBar Grid.Column="1" Width="200" Margin="10,0" IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
+                <Button Grid.Column="2" Content="Avbryt" Command="{Binding CancelExportCommand}" IsVisible="{Binding IsExporting}" />
+            </Grid>
+        </Border>
+
+        <!-- Film strip -->
+        <Border DockPanel.Dock="Left" Width="{Binding StripWidth}" BorderThickness="0,0,1,0" BorderBrush="#33808080">
+            <DockPanel>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*" Margin="10,6,10,0">
+                    <PathIcon Width="14" Height="14" Opacity="0.6" VerticalAlignment="Center"
+                              Data="M3,3H11V11H3V3M13,3H21V11H13V3M3,13H11V21H3V13M13,13H21V21H13V13Z" />
+                    <Slider Grid.Column="1" Margin="8,-6,0,-6" Minimum="60" Maximum="220" SmallChange="10"
+                            Value="{Binding ThumbnailHeight}" ToolTip.Tip="Storlek på miniatyrerna (Ctrl + scrollhjul över listan)" />
+                </Grid>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="10,6,10,0">
+                    <ComboBox ItemsSource="{Binding RatingFilters}" SelectedIndex="{Binding RatingFilterIndex}"
+                              HorizontalAlignment="Stretch" ToolTip.Tip="Visa bara bilder med ett visst betyg" />
+                    <controls:FavoriteToggle Grid.Column="1" Margin="6,0,0,0" IconSize="18" Padding="6,4"
+                                             IsChecked="{Binding FavoritesOnly}" ToolTip.Tip="Visa bara favoriter" />
+                </Grid>
+                <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,4,10,2">
+                    <TextBlock Text="{Binding FilterSummary}" FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="Visa alla" Command="{Binding ClearFilterCommand}" IsVisible="{Binding IsFiltered}"
+                            FontSize="11" Padding="6,1" MinHeight="0" />
+                </Grid>
+                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="8">
+                    <Button Content="Ta bort" Command="{Binding RemoveFrameCommand}" IsEnabled="{Binding HasSelection}"
+                            ToolTip.Tip="Tar bort bilden ur katalogen. Själva filen raderas inte." />
+                    <Button Content="Kopiera till alla" Command="{Binding CopyToAllCommand}" IsEnabled="{Binding HasSelection}"
+                            ToolTip.Tip="Kopierar inställningarna till alla bilder som visas i remsan (beskärning behålls)." />
+                </StackPanel>
+                <Panel>
+                <TextBlock Text="Inga bilder matchar filtret." IsVisible="{Binding NoFrameMatches}" Opacity="0.5"
+                           HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,30,0,0" />
+                <ListBox x:Name="FrameList" ItemsSource="{Binding VisibleFrames}" SelectedItem="{Binding SelectedFrame}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.Styles>
+                        <Style Selector="ListBoxItem">
+                            <Setter Property="Padding" Value="6" />
+                        </Style>
+                    </ListBox.Styles>
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FrameItem">
+                            <StackPanel Spacing="3" ToolTip.Tip="{Binding Path}"
+                                        Width="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).ThumbnailWidth}">
+                                <Panel Height="{Binding $parent[ListBox].((vm:MainViewModel)DataContext).ThumbnailHeight}">
+                                    <Border Background="#22808080" CornerRadius="3">
+                                        <Image Source="{Binding Thumbnail}" Stretch="Uniform" Opacity="{Binding IsMissing, Converter={x:Static vm:Converters.MissingOpacity}}" />
+                                    </Border>
+                                    <TextBlock Text="Skapar miniatyr …" IsVisible="{Binding Thumbnail, Converter={x:Static ObjectConverters.IsNull}}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="11" Opacity="0.5" />
+                                    <Border IsVisible="{Binding IsMissing}" Background="#DD8B1A1A" CornerRadius="3" Padding="6,2"
+                                            HorizontalAlignment="Left" VerticalAlignment="Top" Margin="4">
+                                        <TextBlock Text="Filen saknas" FontSize="11" Foreground="White" />
+                                    </Border>
+                                    <Border IsVisible="{Binding !IsConverted}" Background="#CC000000" CornerRadius="3" Padding="5,1"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="4">
+                                        <TextBlock Text="NEGATIV" FontSize="10" FontWeight="SemiBold" Foreground="#FFFFA040" />
+                                    </Border>
+                                </Panel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <controls:RatingStars Value="{Binding Rating}" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                    <controls:FavoriteToggle Grid.Column="1" IsChecked="{Binding IsFavorite}" Padding="2" />
+                                </Grid>
+                                <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <!-- Drag handles: the strip's right edge and the adjustments panel's left edge -->
+        <Border x:Name="StripGrip" Classes="grip" DockPanel.Dock="Left" Margin="-3,0,-3,0"
+                ToolTip.Tip="Dra för att ändra bredden (dubbelklick = standard)" />
+
+        <!-- Adjustments -->
+        <Border DockPanel.Dock="Right" Width="{Binding PanelWidth}" BorderThickness="1,0,0,0" BorderBrush="#33808080">
+            <DockPanel>
+            <Expander DockPanel.Dock="Top" IsExpanded="True" Margin="10,10,10,4">
+                <Expander.Header>
+                    <TabStrip Classes="channels scopes" SelectedIndex="{Binding ScopeIndex}" AutoScrollToSelectedItem="False" Margin="-6,0,0,0">
+                        <TabStripItem Content="Histogram" />
+                        <TabStripItem Content="Waveform" />
+                        <TabStripItem Content="Vektor" ToolTip.Tip="Vektorscope" />
+                        <TabStrip.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </TabStrip.ItemsPanel>
+                    </TabStrip>
+                </Expander.Header>
+                <Border CornerRadius="3" ClipToBounds="True" BorderThickness="1" BorderBrush="#33808080">
+                    <Panel>
+                        <controls:HistogramView Height="120" Data="{Binding Histogram}" IsVisible="{Binding ShowHistogram}"
+                                                ToolTip.Tip="Histogram för den konverterade bilden inom beskärningen. Vit kant = klippning." />
+                        <controls:WaveformView Height="140" Data="{Binding Waveform}" IsVisible="{Binding ShowWaveform}"
+                                               ToolTip.Tip="Waveform: varje kolumn i bilden (vänster → höger) och hur ljusa dess bildpunkter är i R, G och B. Linjerna visar 0, 25, 50, 75 och 100 %." />
+                        <controls:VectorscopeView Height="200" Data="{Binding Vectorscope}" IsVisible="{Binding ShowVectorscope}" />
+                    </Panel>
+                </Border>
+            </Expander>
+            <ScrollViewer>
+                <StackPanel Margin="10,0,10,14" Spacing="4" IsEnabled="{Binding HasSelection}">
+                    <Border IsVisible="{Binding ShowsNegative}" Background="#26FFA040" BorderBrush="#66FFA040" BorderThickness="1"
+                            CornerRadius="4" Padding="10" Margin="0,0,0,4">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Negativ – inte konverterad" FontWeight="SemiBold" />
+                            <TextBlock Classes="label" TextWrapping="Wrap"
+                                       Text="Välj filmtyp och gärna filmbas (markera en bit oexponerad film), konvertera sedan. Justeringarna låses upp efter konverteringen." />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Content="Konvertera" Classes="accent" Command="{Binding ConvertCommand}" ToolTip.Tip="K" />
+                                <Button Content="Konvertera alla" Command="{Binding ConvertAllCommand}"
+                                        ToolTip.Tip="Konverterar alla negativ som visas i filmremsan (följer filtret)." />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Expander Header="Film" IsExpanded="True" IsVisible="{Binding IsNegativeWorkspace}">
+                    <StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <RadioButton GroupName="kind" Content="Färg" IsChecked="{Binding IsColor}" />
+                        <RadioButton GroupName="kind" Content="Svartvit" IsChecked="{Binding IsBlackAndWhite}" />
+                        <RadioButton GroupName="kind" Content="Dia" IsChecked="{Binding IsPositive}" />
+                    </StackPanel>
+
+                    <TextBlock Classes="label" Text="Kodning av TIFF/JPEG" Margin="0,8,0,2" />
+                    <ComboBox ItemsSource="{Binding InputEncodings}" SelectedIndex="{Binding InputEncodingIndex}" HorizontalAlignment="Stretch"
+                              ToolTip.Tip="VueScans råfiler (Output → Raw file) är linjära. Vanliga TIFF-filer är gammakodade. Påverkar inte CR3/DNG." />
+
+                    <TextBlock Classes="label" Text="Filmbas (orangemask)" Margin="0,8,0,2" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="{Binding FilmBaseText}" VerticalAlignment="Center" FontSize="12" />
+                        <Button Grid.Column="1" Content="Auto" Command="{Binding AutoFilmBaseCommand}" />
+                    </Grid>
+                    <CheckBox Content="Lås nivåer (samma för hela rullen)" IsChecked="{Binding LevelsLocked}" Margin="0,6,0,0" />
+
+                    <TextBlock Classes="label" Text="Filmprofil" Margin="0,10,0,2" />
+                    <ComboBox ItemsSource="{Binding ProfileChoices}" SelectedItem="{Binding SelectedProfileChoice}" HorizontalAlignment="Stretch"
+                                  ToolTip.Tip="Filmens utseende och kalibrering. Filmbas, beskärning och exponering behålls. Ingen profil = neutral ton och färg." />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                        <Button Content="Använd på alla" Command="{Binding ApplyProfileToAllCommand}"
+                                ToolTip.Tip="Använd valet (även Ingen profil) på alla bilder som visas i filmremsan." />
+                        <Button Content="Hantera profiler…" Command="{Binding OpenProfileManagerCommand}"
+                                ToolTip.Tip="Skapa profiler från en bild eller från färgkartor, och ta bort profiler (P)." />
+                    </StackPanel>
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander IsExpanded="True" IsVisible="{Binding IsPhotoWorkspace}" IsEnabled="{Binding IsSelectedConverted}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Lager" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding LayersOn}" ToolTip.Tip="Alla justeringslager av/på" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !LayersOn}">
+                    <ListBox ItemsSource="{Binding LayerItems}" SelectedIndex="{Binding SelectedLayerRow}" Background="Transparent"
+                             MaxHeight="190" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="8,2" />
+                                <Setter Property="MinHeight" Value="30" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LayerItem">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="tom mask" FontSize="11" Opacity="0.5" VerticalAlignment="Center" FontStyle="Italic">
+                                            <TextBlock.IsVisible>
+                                                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                    <Binding Path="IsLayer" />
+                                                    <Binding Path="!HasMask" />
+                                                </MultiBinding>
+                                            </TextBlock.IsVisible>
+                                        </TextBlock>
+                                    </StackPanel>
+                                    <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding Enabled}" IsVisible="{Binding IsLayer}"
+                                                        ToolTip.Tip="Lagret av/på" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                        <Button Content="Nytt lager" Command="{Binding AddLayerCommand}"
+                                ToolTip.Tip="Lägger till ett tomt justeringslager och väljer penseln: måla där justeringarna ska verka." />
+                        <Button Content="Ta bort lager" Command="{Binding RemoveLayerCommand}" IsEnabled="{Binding HasSelectedLayer}" />
+                    </StackPanel>
+                    <TextBlock Classes="label" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="{Binding !HasSelectedLayer}"
+                               Text="Bakgrunden justeras med panelerna nedan. Ett justeringslager har egna justeringar som bara verkar där du målar dess mask." />
+
+                    <StackPanel IsVisible="{Binding HasSelectedLayer}" Margin="0,8,0,0">
+                        <TextBox Text="{Binding LayerName}" x:Name="LayerNameBox" Watermark="Namn" />
+
+                        <TextBlock Classes="section" Text="Mask" Margin="0,10,0,4" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton Content="Pensel" IsChecked="{Binding IsBrushTool}" ToolTip.Tip="B" />
+                            <RadioButton GroupName="brushmode" Content="Måla" IsChecked="{Binding IsPaintMode}" />
+                            <RadioButton GroupName="brushmode" Content="Sudda" IsChecked="{Binding IsEraserMode}" ToolTip.Tip="Eller håll Alt när du målar" />
+                        </StackPanel>
+                        <TextBlock Classes="label" Text="{Binding BrushSize, StringFormat='Storlek  {0:P1}'}" Margin="0,6,0,0"
+                                   ToolTip.Tip="Penselns radie i förhållande till bildens långsida" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding BrushSizeSlider}" SmallChange="0.01"
+                                ToolTip.Tip="Alt + scrollhjul i bilden, eller , och ." />
+                        <TextBlock Classes="label" Text="{Binding BrushHardness, StringFormat='Hårdhet  {0:P0}'}" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding BrushHardness}" SmallChange="0.02" />
+                        <TextBlock Classes="label" Text="{Binding BrushFlow, StringFormat='Flöde  {0:P0}'}" />
+                        <Slider Minimum="0.05" Maximum="1" Value="{Binding BrushFlow}" SmallChange="0.02"
+                                ToolTip.Tip="Hur mycket ett penseldrag lägger till. Lågt flöde = bygg upp masken med flera drag." />
+                        <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <Button Content="Fyll" Command="{Binding FillMaskCommand}" Margin="0,0,6,6" ToolTip.Tip="Masken täcker hela bilden – sudda sedan bort där den inte ska verka." />
+                            <Button Content="Töm" Command="{Binding ClearMaskCommand}" Margin="0,0,6,6" />
+                            <Button Content="Invertera" Command="{Binding InvertMaskCommand}" Margin="0,0,6,6" />
+                            <Button Content="Ångra drag" Command="{Binding UndoStrokeCommand}" IsEnabled="{Binding CanUndoStroke}" Margin="0,0,6,6" ToolTip.Tip="Ctrl+Z" />
+                        </WrapPanel>
+                        <CheckBox Content="Visa mask (M)" IsChecked="{Binding ShowLayerMask}" ToolTip.Tip="Visar lagrets mask i rött." />
+
+                        <TextBlock Classes="section" Text="Justeringar i lagret" Margin="0,10,0,4" />
+                        <TextBlock Classes="label" Text="{Binding LayerOpacity, StringFormat='Opacitet  {0:P0}'}" />
+                        <Slider Minimum="0" Maximum="1" Value="{Binding LayerOpacity}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerOpacity"
+                                           Opacity="{Binding LayerOpacity, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=1}" />
+                        <TextBlock Classes="label" Text="{Binding LayerExposure, StringFormat='Exponering  {0:+0.00;-0.00;0.00} EV'}" />
+                        <Slider Minimum="-3" Maximum="3" Value="{Binding LayerExposure}" SmallChange="0.05" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerExposure"
+                                           Opacity="{Binding LayerExposure, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding LayerContrast, StringFormat='Kontrast  {0:0.00}'}" />
+                        <Slider Minimum="0.5" Maximum="2" Value="{Binding LayerContrast}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerContrast"
+                                           Opacity="{Binding LayerContrast, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=1}" />
+                        <TextBlock Classes="label" Text="{Binding LayerHighlights, StringFormat='Högdagrar  {0:+0.00;-0.00;0.00}'}" />
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding LayerHighlights}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerHighlights"
+                                           Opacity="{Binding LayerHighlights, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding LayerShadows, StringFormat='Skuggor  {0:+0.00;-0.00;0.00}'}" />
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding LayerShadows}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerShadows"
+                                           Opacity="{Binding LayerShadows, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding LayerTemperature, StringFormat='Temperatur  {0:+0.00;-0.00;0.00}'}" />
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding LayerTemperature}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerTemperature"
+                                           Opacity="{Binding LayerTemperature, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding LayerTint, StringFormat='Nyans (grön ↔ magenta)  {0:+0.00;-0.00;0.00}'}" />
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding LayerTint}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerTint"
+                                           Opacity="{Binding LayerTint, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding LayerSaturation, StringFormat='Mättnad  {0:0.00}'}" />
+                        <Slider Minimum="0" Maximum="2" Value="{Binding LayerSaturation}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetLayerSettingCommand}" CommandParameter="LayerSaturation"
+                                           Opacity="{Binding LayerSaturation, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=1}" />
+                        <Button Content="Nollställ lagrets justeringar" Command="{Binding ResetLayerAdjustmentsCommand}" Margin="0,8,0,0" />
+                    </StackPanel>
+                    </StackPanel>
+                    </Expander>
+
+                   <Expander IsExpanded="True" IsEnabled="{Binding IsSelectedConverted}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Ton" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ToneOn}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !ToneOn}">
+                    <StackPanel Classes.off="{Binding !ExposureOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Exposure, StringFormat='Exponering  {0:+0.00;-0.00;0.00} EV'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ExposureOn}" />
+                        </Grid>
+                        <Slider Minimum="-3" Maximum="3" Value="{Binding Exposure}" SmallChange="0.05" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Exposure"
+                                            Opacity="{Binding Exposure, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !ContrastOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Contrast, StringFormat='Kontrast  {0:0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ContrastOn}" />
+                        </Grid>
+                        <Slider Minimum="0.5" Maximum="2" Value="{Binding Contrast}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Contrast"
+                                            Opacity="{Binding Contrast, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=1}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !HighlightsOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Highlights, StringFormat='Högdagrar  {0:+0.00;-0.00;0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding HighlightsOn}" />
+                        </Grid>
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding Highlights}" SmallChange="0.02"
+                                ToolTip.Tip="Negativt värde räddar ljusa partier, positivt ljusar upp dem." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Highlights"
+                                            Opacity="{Binding Highlights, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !ShadowsOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Shadows, StringFormat='Skuggor  {0:+0.00;-0.00;0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ShadowsOn}" />
+                        </Grid>
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding Shadows}" SmallChange="0.02"
+                                ToolTip.Tip="Positivt värde lyfter skuggorna, negativt gör dem djupare." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Shadows"
+                                            Opacity="{Binding Shadows, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !BlackPointOn}" IsVisible="{Binding IsPhotoWorkspace}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding BlackPointText}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding BlackPointOn}" />
+                        </Grid>
+                        <Slider Minimum="-100" Maximum="127" Value="{Binding BlackPoint}" SmallChange="1"
+                                ToolTip.Tip="Över 0: toner på den här nivån och mörkare blir helt svarta, resten sträcks ut. Under 0: det svarta lyfts mot grått (matt). Skala 0–255 som histogrammet." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="BlackPoint"
+                                            Opacity="{Binding BlackPoint, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !WhitePointOn}" IsVisible="{Binding IsPhotoWorkspace}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding WhitePointText}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding WhitePointOn}" />
+                        </Grid>
+                        <Slider Minimum="128" Maximum="355" Value="{Binding WhitePoint}" SmallChange="1"
+                                ToolTip.Tip="Under 255: toner på den här nivån och ljusare blir helt vita, resten sträcks ut. Över 255: det vita dämpas mot grått. Skala 0–255 som histogrammet." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="WhitePoint"
+                                            Opacity="{Binding WhitePoint, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=255}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !BlackClipOn}" IsVisible="{Binding IsNegativeWorkspace}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding BlackClip, StringFormat='Svartklipp  {0:0.00} %'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding BlackClipOn}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="3" Value="{Binding BlackClip}" SmallChange="0.05" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="BlackClip"
+                                            Opacity="{Binding BlackClip, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0.1}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !WhiteClipOn}" IsVisible="{Binding IsNegativeWorkspace}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding WhiteClip, StringFormat='Vitklipp  {0:0.00} %'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding WhiteClipOn}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="3" Value="{Binding WhiteClip}" SmallChange="0.05" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="WhiteClip"
+                                            Opacity="{Binding WhiteClip, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0.1}" />
+                    </StackPanel>
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander IsExpanded="True" IsEnabled="{Binding IsSelectedConverted}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Kurvor" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding CurvesOn}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !CurvesOn}">
+                    <TabStrip Classes="channels" SelectedIndex="{Binding CurveChannel}" Margin="0,0,0,4" AutoScrollToSelectedItem="False">
+                        <TabStripItem ToolTip.Tip="Ljushet utan att ändra färgerna">
+                            <StackPanel Orientation="Horizontal" Spacing="2" Classes.off="{Binding !CurveLuminanceOn}">
+                                <TextBlock Text="Lum" VerticalAlignment="Center" />
+                                <controls:EyeToggle Classes="eye" IsChecked="{Binding CurveLuminanceOn}" />
+                            </StackPanel>
+                        </TabStripItem>
+                        <TabStripItem>
+                            <StackPanel Orientation="Horizontal" Spacing="2" Classes.off="{Binding !CurveRedOn}">
+                                <TextBlock Text="R" Foreground="#FFF05555" VerticalAlignment="Center" />
+                                <controls:EyeToggle Classes="eye" IsChecked="{Binding CurveRedOn}" />
+                            </StackPanel>
+                        </TabStripItem>
+                        <TabStripItem>
+                            <StackPanel Orientation="Horizontal" Spacing="2" Classes.off="{Binding !CurveGreenOn}">
+                                <TextBlock Text="G" Foreground="#FF5AD764" VerticalAlignment="Center" />
+                                <controls:EyeToggle Classes="eye" IsChecked="{Binding CurveGreenOn}" />
+                            </StackPanel>
+                        </TabStripItem>
+                        <TabStripItem>
+                            <StackPanel Orientation="Horizontal" Spacing="2" Classes.off="{Binding !CurveBlueOn}">
+                                <TextBlock Text="B" Foreground="#FF5F91FA" VerticalAlignment="Center" />
+                                <controls:EyeToggle Classes="eye" IsChecked="{Binding CurveBlueOn}" />
+                            </StackPanel>
+                        </TabStripItem>
+                    </TabStrip>
+                    <Border CornerRadius="3" ClipToBounds="True" BorderThickness="1" BorderBrush="#33808080">
+                        <controls:CurveEditor Height="250" Curves="{Binding Curves}" Channel="{Binding CurveChannel}"
+                                              Histogram="{Binding Histogram}" />
+                    </Border>
+                    <TextBlock Classes="label" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Klicka för att lägga till en punkt, dra för att forma. Dubbelklicka eller dra ut ur rutan för att ta bort." />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,6,0,0">
+                        <Button Content="Nollställ kurva" Command="{Binding ResetCurveCommand}" />
+                        <Button Content="Nollställ alla kurvor" Command="{Binding ResetAllCurvesCommand}" />
+                    </StackPanel>
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander IsExpanded="True" IsEnabled="{Binding IsSelectedConverted}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Färg" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ColourOn}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !ColourOn}">
+                    <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasGreyPoint}" Classes.off="{Binding !GreyPointOn}" Margin="0,0,0,4">
+                        <TextBlock Classes="label" VerticalAlignment="Center" Text="Gråpunkt (vald i bilden)" />
+                        <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding GreyPointOn}" />
+                    </Grid>
+                    <StackPanel Classes.off="{Binding !TemperatureOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Temperature, StringFormat='Temperatur  {0:+0.00;-0.00;0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding TemperatureOn}" />
+                        </Grid>
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding Temperature}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Temperature"
+                                            Opacity="{Binding Temperature, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !TintOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Tint, StringFormat='Nyans (grön ↔ magenta)  {0:+0.00;-0.00;0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding TintOn}" />
+                        </Grid>
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding Tint}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Tint"
+                                            Opacity="{Binding Tint, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !SaturationOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Saturation, StringFormat='Mättnad  {0:0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding SaturationOn}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="2" Value="{Binding Saturation}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Saturation"
+                                            Opacity="{Binding Saturation, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=1}" />
+                    </StackPanel>
+
+                    <Button Content="Nollställ färg" Command="{Binding ResetColourCommand}" Margin="0,10,0,0" />
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander IsExpanded="True" IsVisible="{Binding IsPhotoWorkspace}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Färgbalans" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ColourBalanceOn}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !ColourBalanceOn}">
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Classes="label" Text="Skuggor" HorizontalAlignment="Center" />
+                            <Viewbox Stretch="Uniform" MaxWidth="170" Margin="2,0">
+                                <controls:ColorWheelControl Width="100" Height="100" Hue="{Binding ShadowsHue}" Amount="{Binding ShadowsAmount}" />
+                            </Viewbox>
+                            <Slider Minimum="-1" Maximum="1" Value="{Binding ShadowsLightness}" SmallChange="0.02" Margin="2,-4,2,-6"
+                                    ToolTip.Tip="Ljushet i skuggor" />
+                            <controls:ResetDot Command="{Binding ResetWheelCommand}" CommandParameter="Shadows"
+                                               Opacity="{Binding ShadowsAmount, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Classes="label" Text="Mellantoner" HorizontalAlignment="Center" />
+                            <Viewbox Stretch="Uniform" MaxWidth="170" Margin="2,0">
+                                <controls:ColorWheelControl Width="100" Height="100" Hue="{Binding MidtonesHue}" Amount="{Binding MidtonesAmount}" />
+                            </Viewbox>
+                            <Slider Minimum="-1" Maximum="1" Value="{Binding MidtonesLightness}" SmallChange="0.02" Margin="2,-4,2,-6"
+                                    ToolTip.Tip="Ljushet i mellantoner" />
+                            <controls:ResetDot Command="{Binding ResetWheelCommand}" CommandParameter="Midtones"
+                                               Opacity="{Binding MidtonesAmount, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Spacing="2">
+                            <TextBlock Classes="label" Text="Högdagrar" HorizontalAlignment="Center" />
+                            <Viewbox Stretch="Uniform" MaxWidth="170" Margin="2,0">
+                                <controls:ColorWheelControl Width="100" Height="100" Hue="{Binding HighlightsHue}" Amount="{Binding HighlightsAmount}" />
+                            </Viewbox>
+                            <Slider Minimum="-1" Maximum="1" Value="{Binding HighlightsLightness}" SmallChange="0.02" Margin="2,-4,2,-6"
+                                    ToolTip.Tip="Ljushet i högdagrar" />
+                            <controls:ResetDot Command="{Binding ResetWheelCommand}" CommandParameter="Highlights"
+                                               Opacity="{Binding HighlightsAmount, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Classes="label" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Text="Dra i hjulet för att färga tonområdet (Shift = finjustera, dubbelklick = ingen färg). Reglaget under ändrar ljusheten." />
+                    <Button Content="Nollställ färgbalans" Command="{Binding ResetColourBalanceCommand}" Margin="0,8,0,0" />
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander IsExpanded="True" IsVisible="{Binding IsPhotoWorkspace}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Selektiv färg (HSL)" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding SelectiveColourOn}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !SelectiveColourOn}">
+                    <TextBlock Classes="label" Text="Nytt färgområde" Margin="0,0,0,4" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <ItemsControl ItemsSource="{Binding HuePresets}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MainViewModel+HuePreset">
+                                    <Button Classes="swatch" Background="{Binding Swatch}" ToolTip.Tip="{Binding Name}"
+                                            Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).AddPresetRangeCommand}"
+                                            CommandParameter="{Binding Parameter}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ToggleButton Grid.Column="1" Content="Pipett" IsChecked="{Binding IsColourPickTool}" VerticalAlignment="Top"
+                                      ToolTip.Tip="Klicka på en färg i bilden för att skapa ett färgområde runt den." />
+                    </Grid>
+
+                    <TextBlock Classes="label" Text="Färgområden" Margin="0,10,0,2" IsVisible="{Binding HasColourRanges}" />
+                    <ListBox ItemsSource="{Binding ColourRanges}" SelectedIndex="{Binding SelectedRangeIndex}" Background="Transparent"
+                             IsVisible="{Binding HasColourRanges}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="3" />
+                                <Setter Property="MinWidth" Value="0" />
+                            </Style>
+                        </ListBox.Styles>
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ColorRangeItem">
+                                <Panel ToolTip.Tip="{Binding Name}">
+                                    <Border Width="26" Height="26" CornerRadius="13" Background="{Binding Swatch}" BorderBrush="#80FFFFFF" BorderThickness="1" />
+                                    <Ellipse Width="7" Height="7" Fill="White" IsVisible="{Binding IsAdjusted}"
+                                             HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                </Panel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel IsVisible="{Binding HasSelectedRange}" Margin="0,6,0,0">
+                        <TextBlock Text="{Binding SelectedRangeName}" FontWeight="SemiBold" />
+                        <Border Height="6" CornerRadius="3" Margin="10,8,10,0">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                    <GradientStop Color="#FFE63333" Offset="0" />
+                                    <GradientStop Color="#FFE6E633" Offset="0.1667" />
+                                    <GradientStop Color="#FF33E633" Offset="0.3333" />
+                                    <GradientStop Color="#FF33E6E6" Offset="0.5" />
+                                    <GradientStop Color="#FF3333E6" Offset="0.6667" />
+                                    <GradientStop Color="#FFE633E6" Offset="0.8333" />
+                                    <GradientStop Color="#FFE63333" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                        </Border>
+                        <Slider Minimum="0" Maximum="360" Value="{Binding RangeHue}" SmallChange="1" ToolTip.Tip="Vilken färg området gäller (mitten)." />
+                        <TextBlock Classes="label" Text="{Binding RangeWidth, StringFormat='Bredd  {0:0}°'}" />
+                        <Slider Minimum="0" Maximum="120" Value="{Binding RangeWidth}" SmallChange="1"
+                                ToolTip.Tip="Hur många närliggande nyanser som får full justering." />
+                        <TextBlock Classes="label" Text="{Binding RangeSmoothness, StringFormat='Mjukhet  {0:0}°'}" />
+                        <Slider Minimum="0" Maximum="90" Value="{Binding RangeSmoothness}" SmallChange="1"
+                                ToolTip.Tip="Hur mjukt justeringen tonar ut mot färgerna utanför området." />
+                        <CheckBox Content="Visa urval" IsChecked="{Binding ShowRangeMask}" Margin="0,2,0,4"
+                                  ToolTip.Tip="Visar bara de färger området påverkar, resten blir grått." />
+                        <TextBlock Classes="label" Text="{Binding RangeHueShift, StringFormat='Nyans  {0:+0;-0;0}°'}" Margin="0,4,0,0" />
+                        <Slider Minimum="-30" Maximum="30" Value="{Binding RangeHueShift}" SmallChange="1" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="RangeHueShift"
+                                           Opacity="{Binding RangeHueShift, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding RangeSaturation, StringFormat='Mättnad  {0:+0.00;-0.00;0.00}'}" Margin="0,4,0,0" />
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding RangeSaturation}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="RangeSaturation"
+                                           Opacity="{Binding RangeSaturation, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding RangeLightness, StringFormat='Ljushet  {0:+0.00;-0.00;0.00}'}" Margin="0,4,0,0" />
+                        <Slider Minimum="-1" Maximum="1" Value="{Binding RangeLightness}" SmallChange="0.02" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="RangeLightness"
+                                           Opacity="{Binding RangeLightness, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                            <Button Content="Nollställ" Command="{Binding ResetRangeCommand}" ToolTip.Tip="Nyans, mättnad och ljushet tillbaka till noll." />
+                            <Button Content="Ta bort område" Command="{Binding RemoveRangeCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander IsExpanded="True" IsEnabled="{Binding IsSelectedConverted}">
+                    <Expander.Header>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Text="Skärpa och brus" VerticalAlignment="Center" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding DetailOn}" />
+                        </Grid>
+                    </Expander.Header>
+                    <StackPanel Classes.off="{Binding !DetailOn}">
+                    <StackPanel Classes.off="{Binding !SharpeningOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Sharpening, StringFormat='Skärpa  {0:0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding SharpeningOn}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="3" Value="{Binding Sharpening}" SmallChange="0.05" />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="Sharpening"
+                                            Opacity="{Binding Sharpening, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                        <TextBlock Classes="label" Text="{Binding SharpenRadius, StringFormat='Radie  {0:0.0} px'}" Margin="0,4,0,0" />
+                        <Slider Minimum="0.3" Maximum="4" Value="{Binding SharpenRadius}" SmallChange="0.1"
+                                ToolTip.Tip="Liten radie skärper fina detaljer och korn, större radie ger mer lokal kontrast." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="SharpenRadius"
+                                            Opacity="{Binding SharpenRadius, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=1}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !NoiseReductionOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding NoiseReduction, StringFormat='Brusreducering (ljushet/korn)  {0:0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding NoiseReductionOn}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="1" Value="{Binding NoiseReduction}" SmallChange="0.02"
+                                ToolTip.Tip="Jämnar ut korn och brus men behåller tydliga kanter." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="NoiseReduction"
+                                            Opacity="{Binding NoiseReduction, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <StackPanel Classes.off="{Binding !ColourNoiseReductionOn}">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding ColourNoiseReduction, StringFormat='Färgbrus  {0:0.00}'}" />
+                            <controls:EyeToggle Grid.Column="1" Classes="eye" IsChecked="{Binding ColourNoiseReductionOn}" />
+                        </Grid>
+                        <Slider Minimum="0" Maximum="1" Value="{Binding ColourNoiseReduction}" SmallChange="0.02"
+                                ToolTip.Tip="Tar bort färgade prickar (vanligt i skuggor på skannad film) utan att göra bilden suddig." />
+                        <controls:ResetDot Command="{Binding ResetSettingCommand}" CommandParameter="ColourNoiseReduction"
+                                            Opacity="{Binding ColourNoiseReduction, Converter={x:Static vm:Converters.ChangedOpacity}, ConverterParameter=0}" />
+                    </StackPanel>
+                    <TextBlock Classes="label" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="Bedöm skärpa och brus vid 100 % eller i luppen (L)." />
+                    </StackPanel>
+                    </Expander>
+
+                    <Expander Header="Export" IsExpanded="True" IsEnabled="{Binding IsSelectedConverted}">
+                    <StackPanel>
+                    <ComboBox ItemsSource="{Binding ExportFormats}" SelectedIndex="{Binding ExportFormatIndex}" HorizontalAlignment="Stretch" />
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                        <Button Content="Exportera bild" Command="{Binding ExportCurrentCommand}" Classes="accent" ToolTip.Tip="Ctrl+E" />
+                        <Button Content="Exportera alla" Command="{Binding ExportAllCommand}" />
+                    </StackPanel>
+                    </StackPanel>
+                    </Expander>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
+                        <Button Content="Nollställ allt" Command="{Binding ResetAdjustmentsCommand}" />
+                        <Button Content="Ta bort beskärning" Command="{Binding ResetCropCommand}" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0" IsVisible="{Binding IsSelectedConverted}">
+                        <Button Content="Visa som negativ igen" Command="{Binding RevertToNegativeCommand}" IsVisible="{Binding IsNegativeWorkspace}"
+                                ToolTip.Tip="Gör om bilden till negativ. Inställningarna sparas, så en ny konvertering ger samma resultat." />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Border x:Name="PanelGrip" Classes="grip" DockPanel.Dock="Right" Margin="-3,0,-3,0"
+                ToolTip.Tip="Dra för att ändra bredden (dubbelklick = standard)" />
+
+        <!-- Preview -->
+        <Panel Background="#FF1A1A1A">
+            <controls:PreviewCanvas x:Name="PreviewCanvas" Margin="16"
+                                    Source="{Binding Preview}"
+                                    Version="{Binding PreviewVersion}"
+                                    Detail="{Binding Detail}"
+                                    DetailRect="{Binding DetailRect}"
+                                    FullPixelSize="{Binding FullPixelSize}"
+                                    ViewportCommand="{Binding RequestViewportCommand}"
+                                    LoupeEnabled="{Binding LoupeEnabled}"
+                                    Loupe="{Binding Loupe}"
+                                    LoupeVersion="{Binding LoupeVersion}"
+                                    LoupeCommand="{Binding RequestLoupeCommand}"
+                                    Crop="{Binding Crop}"
+                                    Tool="{Binding Tool}"
+                                    BrushSize="{Binding BrushSize, Mode=TwoWay}"
+                                    BrushHardness="{Binding BrushHardness}"
+                                    BrushErase="{Binding BrushErase}"
+                                    BrushCommand="{Binding PaintCommand}"
+                                    SelectionCommand="{Binding ApplySelectionCommand}" />
+            <Border IsVisible="{Binding ShowsNegative}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24"
+                    Background="#CC000000" CornerRadius="4" Padding="10,4" IsHitTestVisible="False">
+                <TextBlock Text="NEGATIV – tryck K för att konvertera" FontWeight="SemiBold" Foreground="#FFFFA040" />
+            </Border>
+            <Border IsVisible="{Binding ShowOriginalBadge}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24"
+                    Background="#CC000000" CornerRadius="4" Padding="10,4" IsHitTestVisible="False">
+                <TextBlock Text="ORIGINAL" FontWeight="SemiBold" Foreground="#FFFFA040" />
+            </Border>
+            <TextBlock Text="{Binding EmptyHint}" IsVisible="{Binding !HasFrames}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.5" FontSize="18" />
+        </Panel>
+    </DockPanel>
+</UserControl>

@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NegativePro.App/NegativePro.App.csproj" />
+    <Project Path="src/NegativePro.Core/NegativePro.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NegativePro.Core.Tests/NegativePro.Core.Tests.csproj" />
+  </Folder>
+</Solution>
