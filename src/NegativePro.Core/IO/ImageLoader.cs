@@ -68,6 +68,15 @@ public static class ImageLoader
         var transfer = raw ? TransferFunction.Bt709
             : image.ColorSpace == ColorSpace.RGB ? TransferFunction.Linear : TransferFunction.Srgb;
 
-        return new RgbImage16((int)image.Width, (int)image.Height, data, transfer);
+        return new RgbImage16((int)image.Width, (int)image.Height, data, transfer)
+        {
+            SourceRotation = !raw ? 0 : image.Orientation switch
+            {
+                Orientation.RightTop => 90,
+                Orientation.BottomRight => 180,
+                Orientation.LeftBottom => 270,
+                _ => 0,
+            },
+        };
     }
 }

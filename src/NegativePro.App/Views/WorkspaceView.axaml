@@ -471,6 +471,11 @@
                         </Grid>
                     </Expander.Header>
                     <StackPanel Classes.off="{Binding !ToneOn}">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8" IsVisible="{Binding IsRawPhoto}">
+                        <TextBlock Classes="label" Text="Framkallning av RAW" VerticalAlignment="Center" />
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Looks}" SelectedIndex="{Binding LookIndex}" MinWidth="120"
+                                  ToolTip.Tip="Standard = ljus och kontrast som kamerans egen JPEG. Neutral = de råa värdena, mörkare och plattare." />
+                    </Grid>
                     <StackPanel Classes.off="{Binding !ExposureOn}">
                         <Grid ColumnDefinitions="*,Auto">
                             <TextBlock Classes="label" VerticalAlignment="Center" Text="{Binding Exposure, StringFormat='Exponering  {0:+0.00;-0.00;0.00} EV'}" />

@@ -32,10 +32,10 @@ public partial class MainViewModel : ViewModelBase
     private RgbImage16? _source;          // current frame, downscaled, unoriented
     private RgbImage16? _full;            // current frame, full resolution, unoriented (for zoom/loupe)
     private RgbImage16? _fullPrepared;    // render thread only
-    private (int, bool, InputEncoding) _fullPreparedKey;
+    private (int, bool, InputEncoding, bool) _fullPreparedKey;
     private RgbImage16? _fullPreparedSource;
     private RgbImage16? _oriented;        // current frame, oriented (render thread only + picking)
-    private (int, bool, InputEncoding) _orientedKey;
+    private (int, bool, InputEncoding, bool) _orientedKey;
     private FilmLevels? _levels;          // last analysis result
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _exportCts;
@@ -59,6 +59,10 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>Settings of a frame that has none of its own yet.</summary>
     private ConversionSettings DefaultSettings => IsPhotoWorkspace ? ConversionSettings.DefaultDigital : ConversionSettings.Default;
+
+    /// <summary>As <see cref="DefaultSettings"/>, for a certain file: RAW photos are developed and turned upright.</summary>
+    private ConversionSettings DefaultsFor(string path) =>
+        IsPhotoWorkspace && ImageLoader.IsRaw(path) ? ConversionSettings.DefaultRawPhoto : DefaultSettings;
 
     /// <summary>The image kind files are decoded for (camera white balance for digital photos).</summary>
     private FilmKind DecodeKind => IsPhotoWorkspace ? FilmKind.Digital : FilmKind.Color;
@@ -126,6 +130,12 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial FilmKind Kind { get; set; }
     [ObservableProperty] public partial int InputEncodingIndex { get; set; }
     [ObservableProperty] public partial bool LevelsLocked { get; set; }
+
+    public IReadOnlyList<string> Looks { get; } = ["Neutral", "Standard"];
+    /// <summary>Basic development of a RAW photo: index into <see cref="Looks"/>, a <see cref="PhotoLook"/>.</summary>
+    [ObservableProperty] public partial int LookIndex { get; set; }
+    public bool IsRawPhoto => IsPhotoWorkspace && SelectedFrame is { } f && ImageLoader.IsRaw(f.Path);
+
     [ObservableProperty] public partial NormalizedRect Crop { get; set; } = NormalizedRect.Full;
     [ObservableProperty] public partial string FilmBaseText { get; set; } = "Auto";
     [ObservableProperty] public partial CurveSet Curves { get; set; } = CurveSet.Identity;
@@ -194,6 +204,11 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsPositive));
         UpdateSettings(s => s with { Kind = value, LockedLevels = null });
         if (!_suppressSettingSync) LevelsLocked = false;
+    }
+
+    partial void OnLookIndexChanged(int value)
+    {
+        if (value >= 0) UpdateSettings(s => s with { Look = (PhotoLook)value });
     }
 
     partial void OnInputEncodingIndexChanged(int value)
@@ -361,6 +376,7 @@ public partial class MainViewModel : ViewModelBase
             GrainColour = s.GrainColour;
             Kind = s.Kind;
             InputEncodingIndex = (int)s.Input;
+            LookIndex = (int)s.Look;
             LevelsLocked = s.LockedLevels is not null;
             Crop = s.Crop;
             Curves = s.Curves ?? CurveSet.Identity;
@@ -434,6 +450,7 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedFrameChanged(FrameItem? value)
     {
         OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(IsRawPhoto));
         RaiseConversionState();
 
         Tool = ToolMode.None;
@@ -795,6 +812,7 @@ public partial class MainViewModel : ViewModelBase
         BlackPoint = 0, WhitePoint = 1, BlackClipPercent = 0.1, WhiteClipPercent = 0.1, Balance = Rgb.Zero, Curves = CurveSet.Identity, Disabled = Adjustment.None,
         Sharpening = 0, SharpenRadius = 1.0, NoiseReduction = 0, ColourNoiseReduction = 0,
         GrainAmount = 0, GrainSize = 2, GrainColour = 0,
+        Look = SelectedFrame is { } frame ? DefaultsFor(frame.Path).Look : PhotoLook.Neutral,
         ColourBalance = ColorBalance.Neutral, SelectiveColour = [],
     });
 
@@ -807,7 +825,13 @@ public partial class MainViewModel : ViewModelBase
         foreach (var f in VisibleFrames.Where(f => f != SelectedFrame))
         {
             // Crop and painted layers belong to each picture; everything else is copied.
-            f.Settings = source with { Crop = f.IsEdited ? f.Settings.Crop : NormalizedRect.Full, Layers = f.Settings.Layers };
+            var old = f.Settings;
+            var copy = source with { Crop = f.IsEdited ? old.Crop : NormalizedRect.Full, Layers = old.Layers, AutoRotate = old.AutoRotate };
+            // A finished JPEG must not be developed like a RAW file, nor the other way round.
+            if (ImageLoader.IsRaw(f.Path) != ImageLoader.IsRaw(SelectedFrame.Path)) copy = copy with { Look = old.Look };
+            // One turned by the camera's mark and one by hand: the rotations do not mean the same.
+            if (old.AutoRotate != source.AutoRotate) copy = copy with { Rotation = old.Rotation, FlipHorizontal = old.FlipHorizontal };
+            f.Settings = copy;
             f.IsEdited = true;
         }
         Status = $"Inställningarna kopierade till {VisibleFrames.Count - 1} bild(er){(IsFiltered ? " (de som visas)" : "")}.";

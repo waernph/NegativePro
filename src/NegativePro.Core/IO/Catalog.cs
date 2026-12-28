@@ -66,6 +66,7 @@ public sealed class Catalog
         _watched = data.WatchedFolders ?? [];
         _ignored = new(data.IgnoredFiles ?? [], StringComparer.OrdinalIgnoreCase);
         SelectedId = data.SelectedId;
+        SavedVersion = data.Version;
     }
 
     /// <summary>Default location: a "NegativePro" folder in the user's Pictures folder.</summary>
@@ -85,6 +86,12 @@ public sealed class Catalog
         }
     }
 
+    /// <summary>1 = up to the time RAW photos got a camera look; thumbnails of unedited ones are then out of date.</summary>
+    public const int CurrentVersion = 2;
+
+    /// <summary>The version the catalog had when it was opened.</summary>
+    public int SavedVersion { get; }
+
     public string Folder { get; }
     public string Name => System.IO.Path.GetFileName(Folder.TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar));
     public string FilePath => System.IO.Path.Combine(Folder, FileName);
@@ -101,7 +108,7 @@ public sealed class Catalog
         folder = System.IO.Path.GetFullPath(folder);
         Directory.CreateDirectory(folder);
         var file = System.IO.Path.Combine(folder, FileName);
-        CatalogData data = new();
+        CatalogData data = new() { Version = CurrentVersion };
         if (File.Exists(file))
         {
             data = JsonSerializer.Deserialize<CatalogData>(File.ReadAllText(file), Json)
@@ -185,7 +192,7 @@ public sealed class Catalog
     /// <summary>Writes catalog.json atomically (a crash never leaves a half-written catalog).</summary>
     public void Save()
     {
-        var data = new CatalogData { Version = 1, SelectedId = SelectedId, Entries = _entries, WatchedFolders = _watched, IgnoredFiles = [.. _ignored] };
+        var data = new CatalogData { Version = CurrentVersion, SelectedId = SelectedId, Entries = _entries, WatchedFolders = _watched, IgnoredFiles = [.. _ignored] };
         var tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(data, Json));
         File.Move(tmp, FilePath, overwrite: true);

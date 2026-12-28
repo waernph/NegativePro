@@ -13,6 +13,15 @@ public enum FilmKind
     Digital,
 }
 
+/// <summary>How a digital photo is developed before the user's own adjustments.</summary>
+public enum PhotoLook
+{
+    /// <summary>The values as they are. Right for finished pictures (JPEG); a RAW file looks dark and flat.</summary>
+    Neutral,
+    /// <summary>The tone curve of a camera (see <see cref="CameraCurve"/>), for RAW files.</summary>
+    Standard,
+}
+
 /// <summary>How the pixel values of a non-RAW input file relate to light.</summary>
 public enum InputEncoding
 {
@@ -75,6 +84,13 @@ public sealed record ConversionSettings
 
     /// <summary>Override of how TIFF/JPEG/PNG input is encoded. Ignored for camera RAW files.</summary>
     public InputEncoding Input { get; init; } = InputEncoding.Auto;
+
+    /// <summary>Basic development of a digital photo. Neutral unless set, so photos edited before this existed look the same.</summary>
+    public PhotoLook Look { get; init; }
+
+    /// <summary>Turn RAW files upright as the camera recorded, before <see cref="Rotation"/>. Off in settings from
+    /// before this existed (they may have been turned by hand).</summary>
+    public bool AutoRotate { get; init; }
 
     /// <summary>Clockwise rotation in degrees (0, 90, 180, 270).</summary>
     public int Rotation { get; init; }
@@ -207,7 +223,10 @@ public sealed record ConversionSettings
     /// <summary>Starting point for an ordinary digital photo.</summary>
     public static ConversionSettings DefaultDigital { get; } = new() { Kind = FilmKind.Digital };
 
+    /// <summary>Starting point for a digital photo from a camera RAW file.</summary>
+    public static ConversionSettings DefaultRawPhoto { get; } = new() { Kind = FilmKind.Digital, Look = PhotoLook.Standard, AutoRotate = true };
+
     /// <summary>Settings that change the prepared source image; used to know when it must be rebuilt.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public (int, bool, InputEncoding) SourceKey => (((Rotation % 360) + 360) % 360, FlipHorizontal, Input);
+    public (int, bool, InputEncoding, bool) SourceKey => (((Rotation % 360) + 360) % 360, FlipHorizontal, Input, AutoRotate);
 }

@@ -16,7 +16,9 @@ bredd när man drar i kanten (dubbelklick på kanten = standardbredd); bredderna
 | **Foto** | Vanliga digitala bilder (RAW, TIFF, JPEG, PNG): klassisk bildkorrigering | `Bilder/NegativePro Foto` |
 
 Foto-delen använder samma renderare men utan invertering och utan autonivåer: RAW-filer avkodas med kamerans vitbalans,
-och standardinställningarna återger bilden exakt. Exponering är en ren förstärkning av linjärt ljus, kontrast vrids runt
+och standardinställningarna återger en JPEG, PNG eller TIFF exakt. RAW-filer vänds upprätt och framkallas med en tonkurva
+som liknar kamerans egen (*Framkallning av RAW: Standard* i Ton, uppmätt på Canon EOS R6); **Neutral** visar de råa värdena.
+Foton som redigerats innan detta fanns behåller sitt utseende. Exponering är en ren förstärkning av linjärt ljus, kontrast vrids runt
 18 % grått i log-rymd, och Gråpunkt sätter vitbalansen. Ton, kurvor, färg, skärpa/brus, beskärning, betyg och export
 fungerar som i Negativ-delen. Varje bild börjar från sina egna standardvärden (ärver inte föregående bild som en filmrulle gör).
 

@@ -20,7 +20,7 @@ public static class NegativePipeline
         var image = settings.Input == InputEncoding.Auto || decoded.Transfer == TransferFunction.Bt709
             ? decoded
             : decoded.WithTransfer(settings.Input == InputEncoding.Linear ? TransferFunction.Linear : TransferFunction.Srgb);
-        return image.Orient(settings.Rotation, settings.FlipHorizontal);
+        return image.Orient(settings.Rotation + (settings.AutoRotate ? image.SourceRotation : 0), settings.FlipHorizontal);
     }
 
     public static string Convert(string sourcePath, ConversionSettings settings, string outputDirectory,

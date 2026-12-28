@@ -52,7 +52,7 @@ public sealed class NegativeRenderer
         Transfer = transfer;
         Levels = levels;
         _channelLuts = NegativeConverter.BuildChannelLuts(transfer, levels, settings);
-        _tone = NegativeConverter.BuildToneLut(settings.Exposure, settings.Kind);
+        _tone = NegativeConverter.BuildToneLut(settings.Exposure, settings.Kind, settings.Look);
         _contrast = (float)settings.Contrast;
         _blackAndWhite = settings.Kind == FilmKind.BlackAndWhite;
         _saturation = _blackAndWhite ? 0f : (float)settings.Saturation;

@@ -125,7 +125,7 @@ public partial class MainViewModel
         OpenProfiles(catalog.Folder);
         foreach (var entry in catalog.Entries)
         {
-            var frame = new FrameItem(entry, DefaultSettings);
+            var frame = new FrameItem(entry, DefaultsFor(entry.Path));
             Track(frame);
             Frames.Add(frame);
         }
@@ -194,7 +194,7 @@ public partial class MainViewModel
             // Old .negpro.json sidecars belong to negatives; digital photos are imported ready to edit.
             var entry = _catalog.Add(path, IsPhotoWorkspace ? null : SidecarStore.TryLoad(path));
             if (IsPhotoWorkspace) entry.Converted = true;
-            var frame = new FrameItem(entry, DefaultSettings);
+            var frame = new FrameItem(entry, DefaultsFor(entry.Path));
             Track(frame);
             Frames.Add(frame);
             added.Add(frame);
@@ -286,12 +286,15 @@ public partial class MainViewModel
     /// <summary>Shows stored thumbnails, marks files that can't be found, then renders missing thumbnails.</summary>
     private async Task LoadThumbnailsAndCheckFilesAsync(Catalog catalog, List<FrameItem> frames)
     {
+        bool outdated = IsPhotoWorkspace && catalog.SavedVersion < Catalog.CurrentVersion;
         foreach (var frame in frames)
         {
             var (thumb, missing) = await Task.Run(() =>
             {
                 bool exists = File.Exists(frame.Path);
                 var path = catalog.ThumbnailPath(frame.Id);
+                // Thumbnails of untouched RAW photos from before the camera look: render them again.
+                if (outdated && !frame.IsEdited && ImageLoader.IsRaw(frame.Path) && exists) return ((Bitmap?)null, false);
                 Bitmap? bitmap = null;
                 try { if (File.Exists(path)) bitmap = new Bitmap(path); }
                 catch (Exception) { }

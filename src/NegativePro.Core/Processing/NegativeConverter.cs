@@ -236,17 +236,18 @@ public static class NegativeConverter
     }
 
     /// <summary>Table m → linear output light, including exposure.</summary>
-    internal static float[] BuildToneLut(double exposure, FilmKind kind = FilmKind.Color)
+    internal static float[] BuildToneLut(double exposure, FilmKind kind = FilmKind.Color, PhotoLook look = PhotoLook.Neutral)
     {
         var lut = new float[ToneLutSize + 1];
         if (kind == FilmKind.Digital)
         {
-            // Inverse of the digital normalization: identity at default settings, hard clip at white.
+            // Inverse of the digital normalization: identity at default settings (then the camera curve, if chosen), hard clip at white.
             double digitalGain = MidGrey * Math.Pow(2, exposure);
             for (int i = 0; i <= ToneLutSize; i++)
             {
                 double m = ToneMin + (ToneMax - ToneMin) * i / ToneLutSize;
-                lut[i] = (float)Math.Min(1.0, digitalGain * Math.Pow(10, (m - 0.5) * DigitalLogRange));
+                double linear = Math.Min(1.0, digitalGain * Math.Pow(10, (m - 0.5) * DigitalLogRange));
+                lut[i] = (float)(look == PhotoLook.Standard ? CameraCurve.Apply(linear) : linear);
             }
             return lut;
         }

@@ -39,9 +39,13 @@ public sealed class RgbImage16
     /// unless it was cut out with <see cref="Crop"/>. Lets layer masks line up in zoomed and cropped renders.</summary>
     public NormalizedRect Region { get; init; } = NormalizedRect.Full;
 
+    /// <summary>Clockwise degrees that turn a camera RAW image upright, as the camera recorded it. Only information:
+    /// the pixels are as the sensor lies (see <see cref="Processing.ConversionSettings.AutoRotate"/>).</summary>
+    public int SourceRotation { get; init; }
+
     /// <summary>Same pixels, reinterpreted with another transfer function (no copy).</summary>
     public RgbImage16 WithTransfer(TransferFunction transfer) =>
-        transfer == Transfer ? this : new RgbImage16(Width, Height, Data, transfer) { Scale = Scale, Region = Region };
+        transfer == Transfer ? this : new RgbImage16(Width, Height, Data, transfer) { Scale = Scale, Region = Region, SourceRotation = SourceRotation };
 
     /// <summary>Box-filter downscale so the longest edge is at most <paramref name="maxEdge"/> pixels.</summary>
     public RgbImage16 Downscale(int maxEdge)
@@ -76,7 +80,7 @@ public sealed class RgbImage16
                 dst[o + 2] = (ushort)(b / area);
             }
         });
-        return new RgbImage16(w, h, dst, Transfer) { Scale = Scale * factor, Region = Region };
+        return new RgbImage16(w, h, dst, Transfer) { Scale = Scale * factor, Region = Region, SourceRotation = SourceRotation };
     }
 
     /// <summary>Rotates clockwise by a multiple of 90° and optionally mirrors horizontally (applied after rotation).</summary>
@@ -122,7 +126,7 @@ public sealed class RgbImage16
         var region = new NormalizedRect(
             Region.X + Region.Width * rect.X / Width, Region.Y + Region.Height * rect.Y / Height,
             Region.Width * rect.Width / Width, Region.Height * rect.Height / Height);
-        return new RgbImage16(rect.Width, rect.Height, dst, Transfer) { Scale = Scale, Region = region };
+        return new RgbImage16(rect.Width, rect.Height, dst, Transfer) { Scale = Scale, Region = region, SourceRotation = SourceRotation };
     }
 }
 
