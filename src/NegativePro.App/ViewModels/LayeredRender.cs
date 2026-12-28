@@ -5,7 +5,7 @@ using NegativePro.Core.Processing;
 namespace NegativePro.App.ViewModels;
 
 /// <summary>
-/// Keeps the rendered background (everything except the adjustment layers) of one area of one image. When only the
+/// Keeps the rendered background (everything except the adjustment layers and film grain) of one area of one image. When only the
 /// layers change they are put on again over the kept background, and while a mask is being painted only around the
 /// brush. Not thread-safe: each view (preview, zoom detail) has its own, used from one render at a time.
 /// </summary>
@@ -18,9 +18,14 @@ internal sealed class LayeredRender
     private float[]? _background;
     private NegativeRenderer? _base;
 
-    /// <summary>The settings that decide the background: the same settings without layers.</summary>
+    /// <summary>The settings that decide the background: the same settings without layers and grain.</summary>
     public static ConversionSettings BackgroundKey(ConversionSettings s) =>
-        s with { Layers = LayerStack.Empty, MaskLayer = null, Disabled = s.Disabled & ~Adjustment.LayersGroup };
+        s with
+        {
+            Layers = LayerStack.Empty, MaskLayer = null,
+            GrainAmount = 0, GrainSize = ConversionSettings.Default.GrainSize, GrainColour = 0,
+            Disabled = s.Disabled & ~(Adjustment.LayersGroup | Adjustment.GrainGroup),
+        };
 
     /// <summary>Forget the background (e.g. the destination buffer was overwritten by something else).</summary>
     public void Invalidate() => _background = null;
@@ -45,7 +50,7 @@ internal sealed class LayeredRender
 
         var renderer = _base!.WithLayers(settings);
         var part = dirty is { } d ? ToPixels(d, image) : area;
-        NegativeRenderer.CompositeBgra(image, area, _background, renderer.Layers, destination, stride, part);
+        NegativeRenderer.CompositeBgra(image, area, _background, renderer.Layers, destination, stride, part, renderer.Grain);
         return renderer;
     }
 

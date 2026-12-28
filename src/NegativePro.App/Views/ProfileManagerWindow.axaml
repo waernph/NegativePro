@@ -112,7 +112,7 @@
                             <Button Grid.Column="1" Content="Ta bort markering" Command="{Binding ClearChartCommand}" Margin="10,0,0,0" />
                         </Grid>
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBox Text="{Binding CalibrationName}" Watermark="Namn på profilen, t.ex. Ektar 100" />
+                            <TextBox Text="{Binding CalibrationName}" PlaceholderText="Namn på profilen, t.ex. Ektar 100" />
                             <Button Grid.Column="1" Content="Skapa profil" Classes="accent" Command="{Binding CreateCalibrationCommand}" Margin="8,0,0,0"
                                     ToolTip.Tip="Mäter alla markerade färgkartor. Finns en profil med samma namn behåller den sitt utseende och får den nya kalibreringen." />
                         </Grid>
@@ -126,7 +126,7 @@
                     <TextBlock Classes="label" TextWrapping="Wrap"
                                Text="Bra för ett eget utseende: justera en bild tills den ser ut som du vill och spara det som profil. Finns en profil med samma namn skrivs dess utseende över (en kalibrering följer med från bilden)." />
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBox Text="{Binding FrameProfileName}" Watermark="Namn på profilen, t.ex. Portra 400" />
+                        <TextBox Text="{Binding FrameProfileName}" PlaceholderText="Namn på profilen, t.ex. Portra 400" />
                         <Button Grid.Column="1" Content="Spara profil" Classes="accent" Command="{Binding SaveFromFrameCommand}" Margin="8,0,0,0" />
                     </Grid>
                 </StackPanel>

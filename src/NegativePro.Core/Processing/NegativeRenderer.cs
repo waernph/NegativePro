@@ -20,6 +20,7 @@ public sealed class NegativeRenderer
     private readonly CurveLuts? _curves;     // null = no curves
     private readonly ColorGrading? _grading; // null = no colour balance / selective colour
     private readonly LayerCompositor? _layers; // null = no adjustment layers
+    private readonly FilmGrain? _grain;      // null = no added film grain
     private readonly DetailFilter? _detail;  // null = no sharpening / noise reduction
     private readonly float[]? _matrix;       // film calibration colour matrix (linear light), null = none
     private readonly float _span;            // calibrated levels range (log10 units)
@@ -60,6 +61,7 @@ public sealed class NegativeRenderer
         _curves = CurveLuts.Create(settings.Curves);
         _grading = ColorGrading.Create(settings);
         _layers = LayerCompositor.Create(settings);
+        _grain = FilmGrain.Create(settings);
         _detail = DetailFilter.Create(settings);
         if (NegativeConverter.Calibrated(settings) is { } calibration)
         {
@@ -68,11 +70,15 @@ public sealed class NegativeRenderer
         }
     }
 
-    /// <summary>A copy that shares every table but takes the adjustment layers from <paramref name="settings"/>.
-    /// Cheap: changing a layer (or painting its mask) does not rebuild the conversion.</summary>
-    public NegativeRenderer WithLayers(ConversionSettings settings) => new(this, LayerCompositor.Create(settings.Effective()));
+    /// <summary>A copy that shares every table but takes the adjustment layers and film grain from
+    /// <paramref name="settings"/>. Cheap: changing a layer (or painting its mask) or the grain does not rebuild the conversion.</summary>
+    public NegativeRenderer WithLayers(ConversionSettings settings)
+    {
+        settings = settings.Effective();
+        return new(this, LayerCompositor.Create(settings), FilmGrain.Create(settings));
+    }
 
-    private NegativeRenderer(NegativeRenderer other, LayerCompositor? layers)
+    private NegativeRenderer(NegativeRenderer other, LayerCompositor? layers, FilmGrain? grain)
     {
         Transfer = other.Transfer;
         Levels = other.Levels;
@@ -90,6 +96,7 @@ public sealed class NegativeRenderer
         _matrix = other._matrix;
         _span = other._span;
         _layers = layers;
+        _grain = grain;
     }
 
     public TransferFunction Transfer { get; }
@@ -159,9 +166,12 @@ public sealed class NegativeRenderer
     /// <summary>The adjustment layers of these settings (null = none), for <see cref="CompositeBgra"/>.</summary>
     public LayerCompositor? Layers => _layers;
 
+    /// <summary>The film grain of these settings (null = none), for <see cref="CompositeBgra"/>.</summary>
+    public FilmGrain? Grain => _grain;
+
     /// <summary>
     /// The display values (r, g, b interleaved, 0..1) of <paramref name="area"/> <em>without</em> the adjustment
-    /// layers. The preview keeps them, so that painting a mask only has to put the layers on top again.
+    /// layers and film grain. The preview keeps them, so that painting a mask only has to put the layers on top again.
     /// </summary>
     public float[] RenderBackground(RgbImage16 image, PixelRect area)
     {
@@ -175,20 +185,20 @@ public sealed class NegativeRenderer
     }
 
     /// <summary>
-    /// Puts <paramref name="layers"/> on top of a background from <see cref="RenderBackground"/> (same image and
+    /// Puts <paramref name="layers"/> and then <paramref name="grain"/> on top of a background from <see cref="RenderBackground"/> (same image and
     /// area) and writes BGRA to <paramref name="destination"/> (top-left at pixel 0, 0).
     /// </summary>
     public static void CompositeBgra(RgbImage16 image, PixelRect area, float[] background, LayerCompositor? layers,
-                                     byte[] destination, int stride) =>
-        CompositeBgra(image, area, background, layers, destination, stride, area);
+                                     byte[] destination, int stride, FilmGrain? grain = null) =>
+        CompositeBgra(image, area, background, layers, destination, stride, area, grain);
 
     /// <summary>
-    /// As <see cref="CompositeBgra(RgbImage16, PixelRect, float[], LayerCompositor?, byte[], int)"/>, but only for
+    /// As <see cref="CompositeBgra(RgbImage16, PixelRect, float[], LayerCompositor?, byte[], int, FilmGrain?)"/>, but only for
     /// <paramref name="part"/> of the area (image pixels); the rest of the destination is left as it is. Used while
     /// painting: only the pixels around the brush change.
     /// </summary>
     public static void CompositeBgra(RgbImage16 image, PixelRect area, float[] background, LayerCompositor? layers,
-                                     byte[] destination, int stride, PixelRect part)
+                                     byte[] destination, int stride, PixelRect part, FilmGrain? grain = null)
     {
         area = area.ClampTo(image.Width, image.Height);
         int px0 = Math.Max(area.X, part.X), py0 = Math.Max(area.Y, part.Y);
@@ -196,12 +206,14 @@ public sealed class NegativeRenderer
         if (px1 <= px0 || py1 <= py0) return;
         part = new PixelRect(px0, py0, px1 - px0, py1 - py0);
         var masks = layers?.Masks(image, part);
+        var grainField = grain?.For(image);
         int width = part.Width, areaWidth = area.Width;
         Parallel.For(0, part.Height, () => new float[width * 3], (row, _, buf) =>
         {
             int ay = part.Y - area.Y + row, ax = part.X - area.X;
             Array.Copy(background, (ay * areaWidth + ax) * 3, buf, 0, width * 3);
             if (masks is not null) layers!.ApplyRow(masks, row, width, buf);
+            grainField?.ApplyRow(part.X, part.Y + row, width, buf);
             int o = ay * stride + ax * 4;
             for (int x = 0; x < width; x++, o += 4)
             {
@@ -219,7 +231,7 @@ public sealed class NegativeRenderer
 
     /// <summary>
     /// Renders to display values (sRGB-encoded, curves applied, 0..1), then sharpening / noise reduction, then the
-    /// adjustment layers. The sink gets each output row (relative to <paramref name="area"/>), possibly from
+    /// adjustment layers and last the film grain. The sink gets each output row (relative to <paramref name="area"/>), possibly from
     /// several threads.
     /// </summary>
     private void RenderDisplay(RgbImage16 image, PixelRect area, float[] enc, int encSize, Action<int, int, float[]> sink,
@@ -240,6 +252,15 @@ public sealed class NegativeRenderer
         }
 
         area = area.ClampTo(image.Width, image.Height);
+        if (withLayers && _grain?.For(image) is { } grain)
+        {
+            var output = sink;
+            sink = (row, width, buf) =>
+            {
+                grain.ApplyRow(area.X, area.Y + row, width, buf);
+                output(row, width, buf);
+            };
+        }
         if (_detail is not { } detail)
         {
             if (layers is null || (long)area.Width * area.Height <= LayerBandPixels)

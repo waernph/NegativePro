@@ -248,7 +248,7 @@ public partial class MainViewModel
     private void PickColourRange(NormalizedRect rect)
     {
         if (_oriented is not { } image || _levels is not { } levels) return;
-        var settings = CurrentSettings with { SelectiveColour = [], MaskRange = null };
+        var settings = CurrentSettings with { SelectiveColour = [], MaskRange = null, GrainAmount = 0 };
         var px = rect.ToPixels(image.Width, image.Height);
         if (px.Width <= 0 || px.Height <= 0) return;
         var buffer = new byte[px.Width * px.Height * 4];

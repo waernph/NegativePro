@@ -55,6 +55,7 @@ public enum Adjustment
     ColourBalanceGroup = 1 << 24,
     SelectiveColourGroup = 1 << 25,
     LayersGroup = 1 << 26,
+    GrainGroup = 1 << 27,
 }
 
 public readonly record struct Rgb(double R, double G, double B)
@@ -123,6 +124,12 @@ public sealed record ConversionSettings
     public double NoiseReduction { get; init; }
     public double ColourNoiseReduction { get; init; }
 
+    /// <summary>Added film grain: amount (0 = off .. 1), grain size in full-resolution pixels
+    /// (<see cref="FilmGrain.MinSize"/> .. <see cref="FilmGrain.MaxSize"/>) and colour (0 = monochrome .. 1).</summary>
+    public double GrainAmount { get; init; }
+    public double GrainSize { get; init; } = 2;
+    public double GrainColour { get; init; }
+
     /// <summary>Three-way colour balance (shadows, midtones, highlights), on the display values.</summary>
     public ColorBalance ColourBalance { get; init; } = ColorBalance.Neutral;
 
@@ -189,6 +196,7 @@ public sealed record ConversionSettings
             ColourNoiseReduction = On(Adjustment.ColourNoiseReduction, Adjustment.DetailGroup) ? ColourNoiseReduction : d.ColourNoiseReduction,
             ColourBalance = IsEnabled(Adjustment.ColourBalanceGroup) ? ColourBalance : d.ColourBalance,
             SelectiveColour = IsEnabled(Adjustment.SelectiveColourGroup) ? SelectiveColour : d.SelectiveColour,
+            GrainAmount = IsEnabled(Adjustment.GrainGroup) ? GrainAmount : d.GrainAmount,
             Layers = IsEnabled(Adjustment.LayersGroup) ? Layers : d.Layers,
             Disabled = Adjustment.None,
         };

@@ -39,8 +39,13 @@ Båda verkar på visningsvärdena efter ton och färg och före kurvorna, och f�
   *Sudda* eller genom att hålla Alt. Storlek (`,` / `.` eller Alt + scrollhjul), hårdhet och flöde ställs i panelen.
   *Fyll*, *Töm* och *Invertera* ändrar hela masken, Ctrl+Z ångrar senaste penseldraget och **Visa mask** (M) visar masken
   i rött. Penseldragen sparas som linjer i bildens egna koordinater, så masken stämmer i alla upplösningar och följer med
-  när bilden roteras. Lagren läggs på sist, efter skärpa och brus. *Kopiera till alla* kopierar inte lagren,
+  när bilden roteras. Lagren läggs på efter skärpa och brus, före filmkornet. *Kopiera till alla* kopierar inte lagren,
   eftersom en målad mask hör till en viss bild.
+
+- **Filmkorn** – lägger korn på den färdiga bilden, ovanpå lagren. *Mängd* är styrkan, *Kornstorlek* anges i pixlar i full
+  upplösning och *Färg i kornet* går från svartvitt korn till eget korn i rött, grönt och blått. Kornet är starkast i
+  mellantonerna. Mönstret hör till platsen i bilden, så zoom, lupp och export visar samma korn; i en förminskad
+  förhandsvisning blir det svagare, precis som när en färdig bild förminskas.
 
 ## Struktur
 
@@ -99,6 +104,7 @@ RAW-filen avkodas utan vitbalans och utan auto-ljusstyrka så att filmbasen inte
 8. Skärpa och brus på ljushet (Y) och färgskillnad (B−Y, R−Y): färgbrus = oskärpa på färgskillnaden,
    kornreducering = kantbevarande utjämning av Y, skärpa = oskarp mask på Y. Radier anges i full upplösning
    och skalas med bildens nedskalning, så förhandsvisning, zoom och export ser likadana ut.
+9. I Foto-delen sist: justeringslager och därefter filmkorn.
 
 ## Katalog
 

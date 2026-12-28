@@ -119,6 +119,9 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty] public partial double SharpenRadius { get; set; } = 1.0;
     [ObservableProperty] public partial double NoiseReduction { get; set; }
     [ObservableProperty] public partial double ColourNoiseReduction { get; set; }
+    [ObservableProperty] public partial double GrainAmount { get; set; }
+    [ObservableProperty] public partial double GrainSize { get; set; } = 2;
+    [ObservableProperty] public partial double GrainColour { get; set; }
     [ObservableProperty] public partial FilmKind Kind { get; set; }
     [ObservableProperty] public partial int InputEncodingIndex { get; set; }
     [ObservableProperty] public partial bool LevelsLocked { get; set; }
@@ -233,6 +236,9 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSharpenRadiusChanged(double value) => UpdateSettings(s => (s with { SharpenRadius = value }).WithEnabled(Adjustment.Sharpening | Adjustment.DetailGroup, true));
     partial void OnNoiseReductionChanged(double value) => UpdateSettings(s => (s with { NoiseReduction = value }).WithEnabled(Adjustment.NoiseReduction | Adjustment.DetailGroup, true));
     partial void OnColourNoiseReductionChanged(double value) => UpdateSettings(s => (s with { ColourNoiseReduction = value }).WithEnabled(Adjustment.ColourNoiseReduction | Adjustment.DetailGroup, true));
+    partial void OnGrainAmountChanged(double value) => UpdateSettings(s => (s with { GrainAmount = value }).WithEnabled(Adjustment.GrainGroup, true));
+    partial void OnGrainSizeChanged(double value) => UpdateSettings(s => (s with { GrainSize = value }).WithEnabled(Adjustment.GrainGroup, true));
+    partial void OnGrainColourChanged(double value) => UpdateSettings(s => (s with { GrainColour = value }).WithEnabled(Adjustment.GrainGroup, true));
     partial void OnCurvesChanged(CurveSet value) => UpdateSettings(s =>
     {
         value ??= CurveSet.Identity;
@@ -259,6 +265,7 @@ public partial class MainViewModel : ViewModelBase
     public bool CurvesOn { get => IsOn(Adjustment.CurvesGroup); set => SetOn(Adjustment.CurvesGroup, value); }
     public bool ColourOn { get => IsOn(Adjustment.ColourGroup); set => SetOn(Adjustment.ColourGroup, value); }
     public bool DetailOn { get => IsOn(Adjustment.DetailGroup); set => SetOn(Adjustment.DetailGroup, value); }
+    public bool GrainOn { get => IsOn(Adjustment.GrainGroup); set => SetOn(Adjustment.GrainGroup, value); }
     public bool SharpeningOn { get => IsOn(Adjustment.Sharpening); set => SetOn(Adjustment.Sharpening, value); }
     public bool NoiseReductionOn { get => IsOn(Adjustment.NoiseReduction); set => SetOn(Adjustment.NoiseReduction, value); }
     public bool ColourNoiseReductionOn { get => IsOn(Adjustment.ColourNoiseReduction); set => SetOn(Adjustment.ColourNoiseReduction, value); }
@@ -288,7 +295,7 @@ public partial class MainViewModel : ViewModelBase
         nameof(ShadowsOn), nameof(BlackClipOn), nameof(WhiteClipOn), nameof(TemperatureOn), nameof(TintOn),
         nameof(SaturationOn), nameof(GreyPointOn), nameof(CurveLuminanceOn), nameof(CurveRedOn), nameof(CurveGreenOn),
         nameof(CurveBlueOn), nameof(HasGreyPoint), nameof(DetailOn), nameof(SharpeningOn), nameof(NoiseReductionOn),
-        nameof(ColourNoiseReductionOn), nameof(ColourBalanceOn), nameof(SelectiveColourOn), nameof(LayersOn), nameof(BlackPointOn), nameof(WhitePointOn),
+        nameof(ColourNoiseReductionOn), nameof(ColourBalanceOn), nameof(SelectiveColourOn), nameof(LayersOn), nameof(GrainOn), nameof(BlackPointOn), nameof(WhitePointOn),
     ];
 
     private void RaiseToggles()
@@ -344,6 +351,9 @@ public partial class MainViewModel : ViewModelBase
             SharpenRadius = s.SharpenRadius;
             NoiseReduction = s.NoiseReduction;
             ColourNoiseReduction = s.ColourNoiseReduction;
+            GrainAmount = s.GrainAmount;
+            GrainSize = s.GrainSize;
+            GrainColour = s.GrainColour;
             Kind = s.Kind;
             InputEncodingIndex = (int)s.Input;
             LevelsLocked = s.LockedLevels is not null;
@@ -762,6 +772,9 @@ public partial class MainViewModel : ViewModelBase
             case nameof(SharpenRadius): SharpenRadius = d.SharpenRadius; break;
             case nameof(NoiseReduction): NoiseReduction = d.NoiseReduction; break;
             case nameof(ColourNoiseReduction): ColourNoiseReduction = d.ColourNoiseReduction; break;
+            case nameof(GrainAmount): GrainAmount = d.GrainAmount; break;
+            case nameof(GrainSize): GrainSize = d.GrainSize; break;
+            case nameof(GrainColour): GrainColour = d.GrainColour; break;
             case nameof(RangeHueShift): RangeHueShift = 0; break;
             case nameof(RangeSaturation): RangeSaturation = 0; break;
             case nameof(RangeLightness): RangeLightness = 0; break;
@@ -776,6 +789,7 @@ public partial class MainViewModel : ViewModelBase
         Exposure = 0, Contrast = 1, Temperature = 0, Tint = 0, Saturation = 1, Shadows = 0, Highlights = 0,
         BlackPoint = 0, WhitePoint = 1, BlackClipPercent = 0.1, WhiteClipPercent = 0.1, Balance = Rgb.Zero, Curves = CurveSet.Identity, Disabled = Adjustment.None,
         Sharpening = 0, SharpenRadius = 1.0, NoiseReduction = 0, ColourNoiseReduction = 0,
+        GrainAmount = 0, GrainSize = 2, GrainColour = 0,
         ColourBalance = ColorBalance.Neutral, SelectiveColour = [],
     });
 
