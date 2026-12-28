@@ -139,6 +139,8 @@ public partial class MainViewModel
 
         SelectedFrame = VisibleFrames.FirstOrDefault(f => f.Id == catalog.SelectedId) ?? VisibleFrames.FirstOrDefault();
         _ = LoadThumbnailsAndCheckFilesAsync(catalog, Frames.ToList());
+        ShowWatchedFolders();
+        if (HasWatchedFolders) _ = ScanWatchedFoldersAsync(manual: false);   // what came while the app was closed
         return true;
     }
 
@@ -161,6 +163,30 @@ public partial class MainViewModel
     public void AddFiles(IEnumerable<string> paths)
     {
         if (_catalog is null) return;
+        var added = AddToCatalog(paths);
+        if (added.Count == 0)
+        {
+            Status = "Inga nya filer som stöds (CR3, CR2, DNG, TIFF, JPEG, PNG …), eller så finns de redan i katalogen.";
+            return;
+        }
+        ShowImported(added);
+        Status = $"{added.Count} bild(er) importerade till katalogen {_catalog.Name}.";
+    }
+
+    /// <summary>Saves and shows images the user just imported, and selects the first.</summary>
+    private void ShowImported(IReadOnlyList<FrameItem> added)
+    {
+        SaveCatalogNow();
+        // Show the new images even if a filter was hiding them.
+        if (IsFiltered) ClearFilter(); else RefreshFilter();
+        SelectedFrame = added[0];
+        StartThumbnailWorker();
+    }
+
+    /// <summary>Adds the files that are new and supported; the caller shows and saves them.</summary>
+    private List<FrameItem> AddToCatalog(IEnumerable<string> paths)
+    {
+        if (_catalog is null) return [];
         var existing = Frames.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var added = new List<FrameItem>();
         foreach (var path in paths.Where(ImageLoader.IsSupported).Select(Path.GetFullPath).Where(existing.Add))
@@ -174,17 +200,7 @@ public partial class MainViewModel
             added.Add(frame);
         }
         OnPropertyChanged(nameof(HasFrames));
-        if (added.Count == 0)
-        {
-            Status = "Inga nya filer som stöds (CR3, CR2, DNG, TIFF, JPEG, PNG …), eller så finns de redan i katalogen.";
-            return;
-        }
-        SaveCatalogNow();
-        // Show the new images even if a filter was hiding them.
-        if (IsFiltered) ClearFilter(); else RefreshFilter();
-        Status = $"{added.Count} bild(er) importerade till katalogen {_catalog.Name}.";
-        SelectedFrame = added[0];
-        StartThumbnailWorker();
+        return added;
     }
 
     [RelayCommand]

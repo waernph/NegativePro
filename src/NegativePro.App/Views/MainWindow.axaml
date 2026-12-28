@@ -20,6 +20,7 @@
         <KeyBinding Gesture="PageDown" Command="{Binding Active.NextFrameCommand}" />
         <KeyBinding Gesture="PageUp" Command="{Binding Active.PreviousFrameCommand}" />
         <KeyBinding Gesture="Ctrl+O" Command="{Binding Active.OpenFilesCommand}" />
+        <KeyBinding Gesture="F5" Command="{Binding Active.RefreshFoldersCommand}" />
         <KeyBinding Gesture="Ctrl+E" Command="{Binding Active.ExportCurrentCommand}" />
         <KeyBinding Gesture="Escape" Command="{Binding Active.CancelExportCommand}" />
         <KeyBinding Gesture="L" Command="{Binding Active.ToggleLoupeCommand}" />

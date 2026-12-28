@@ -56,11 +56,15 @@ public sealed class Catalog
     };
 
     private readonly List<CatalogEntry> _entries;
+    private readonly List<string> _watched;
+    private readonly HashSet<string> _ignored;
 
     private Catalog(string folder, CatalogData data)
     {
         Folder = folder;
         _entries = data.Entries ?? [];
+        _watched = data.WatchedFolders ?? [];
+        _ignored = new(data.IgnoredFiles ?? [], StringComparer.OrdinalIgnoreCase);
         SelectedId = data.SelectedId;
     }
 
@@ -118,15 +122,60 @@ public sealed class Catalog
     {
         path = System.IO.Path.GetFullPath(path);
         if (Find(path) is { } existing) return existing;
+        _ignored.Remove(path);
         var entry = new CatalogEntry { Path = path, Settings = settings, Converted = false };
         _entries.Add(entry);
         return entry;
     }
 
-    /// <summary>Removes the reference and its thumbnail. The image file itself is never touched.</summary>
+    /// <summary>Folders whose new images are imported by themselves.</summary>
+    public IReadOnlyList<string> WatchedFolders => _watched;
+
+    /// <summary>Starts watching a folder; false if it already was.</summary>
+    public bool Watch(string folder)
+    {
+        folder = Normalize(folder);
+        if (_watched.Contains(folder)) return false;
+        _watched.Add(folder);
+        return true;
+    }
+
+    /// <summary>Stops watching a folder. Its images stay; files that were kept out may be imported again later.</summary>
+    public void Unwatch(string folder)
+    {
+        folder = Normalize(folder);
+        _watched.Remove(folder);
+        _ignored.RemoveWhere(f => System.IO.Path.GetDirectoryName(f) == folder);
+    }
+
+    /// <summary>True for a file directly in a watched folder.</summary>
+    public bool IsWatched(string path) =>
+        System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) is { } folder && _watched.Contains(folder);
+
+    /// <summary>Keeps a file in a watched folder from being imported by itself: one the user removed, or an export.</summary>
+    public void Ignore(string path)
+    {
+        path = System.IO.Path.GetFullPath(path);
+        if (IsWatched(path) && Find(path) is null) _ignored.Add(path);
+    }
+
+    /// <summary>The files that are neither in the catalog nor ignored.</summary>
+    public IReadOnlyList<string> NotImported(IEnumerable<FoundFile> files)
+    {
+        var known = _entries.Select(e => e.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return files.Select(f => f.Path).Where(p => !known.Contains(p) && !_ignored.Contains(p)).ToList();
+    }
+
+    private static string Normalize(string folder) =>
+        System.IO.Path.TrimEndingDirectorySeparator(System.IO.Path.GetFullPath(folder));
+
+    /// <summary>Removes the reference and its thumbnail. The image file itself is never touched, and is not imported
+    /// again if its folder is watched.</summary>
     public void Remove(Guid id)
     {
+        var path = Find(id)?.Path;
         _entries.RemoveAll(e => e.Id == id);
+        if (path is not null) Ignore(path);
         if (SelectedId == id) SelectedId = null;
         try { File.Delete(ThumbnailPath(id)); }
         catch (IOException) { }
@@ -136,7 +185,7 @@ public sealed class Catalog
     /// <summary>Writes catalog.json atomically (a crash never leaves a half-written catalog).</summary>
     public void Save()
     {
-        var data = new CatalogData { Version = 1, SelectedId = SelectedId, Entries = _entries };
+        var data = new CatalogData { Version = 1, SelectedId = SelectedId, Entries = _entries, WatchedFolders = _watched, IgnoredFiles = [.. _ignored] };
         var tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(data, Json));
         File.Move(tmp, FilePath, overwrite: true);
@@ -163,5 +212,7 @@ public sealed class Catalog
         public int Version { get; set; } = 1;
         public Guid? SelectedId { get; set; }
         public List<CatalogEntry>? Entries { get; set; }
+        public List<string>? WatchedFolders { get; set; }
+        public List<string>? IgnoredFiles { get; set; }
     }
 }

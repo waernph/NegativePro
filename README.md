@@ -119,7 +119,15 @@ Allt du importerar hamnar i en katalog (standard: `Bilder/NegativePro`):
 Katalogen sparas automatiskt (strax efter varje ändring och när appen stängs) och öppnas igen vid nästa start,
 med samma bild markerad. **Katalog…** byter till en annan katalogmapp eller skapar en ny (välj en tom mapp).
 **Ta bort** tar bort bilden ur katalogen men raderar aldrig själva filen. En fil som har flyttats eller ligger på en
-frånkopplad disk markeras med *Filen saknas*. Gamla `.negpro.json`-filer bredvid bilderna läses in vid import.
+frånkopplad disk markeras med *Filen saknas*.
+
+**Öppna mapp** importerar bilderna i mappen och bevakar den sedan: nya bilder läggs till automatiskt, även de som
+tillkommit medan appen var stängd. En fil importeras först när den kopierats klart. **Uppdatera** (F5) letar direkt, t.ex. om
+mappen ligger på en nätverksdisk som inte meddelar ändringar. *Bevakar … mappar* ovanför filmremsan visar mapparna och
+kan sluta bevaka dem. Undermappar bevakas inte. Bilder som tagits bort ur katalogen, och bilder som exporteras till en
+bevakad mapp, importeras inte av sig själva (de kan läggas till med **Öppna filer**). Bevakningen hör till katalogen.
+
+Gamla `.negpro.json`-filer bredvid bilderna läses in vid import.
 Kommandoraden: `NegativePro [--catalog <mapp>] [--photo] [filer att importera]`. `--catalog` gäller negativens
 katalog; `--photo` öppnar Foto-delen och importerar filerna dit.
 

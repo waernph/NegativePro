@@ -41,8 +41,10 @@ public static class NegativePipeline
         return outPath;
     }
 
+    /// <param name="written">Gets each saved file as it is done, so they are known even if the export is cancelled or fails.</param>
     public static async Task<IReadOnlyList<string>> ConvertManyAsync(IReadOnlyList<ExportJob> jobs, string outputDirectory,
-        ExportFormat format, IProgress<ExportProgress>? progress = null, CancellationToken cancellationToken = default)
+        ExportFormat format, IProgress<ExportProgress>? progress = null, CancellationToken cancellationToken = default,
+        ICollection<string>? written = null)
     {
         var results = new List<string>(jobs.Count);
         for (int i = 0; i < jobs.Count; i++)
@@ -52,6 +54,7 @@ public static class NegativePipeline
             progress?.Report(new ExportProgress(i, jobs.Count, Path.GetFileName(job.SourcePath)));
             // One file at a time: each 20 MP frame already uses all cores and ~0.5 GB of memory.
             results.Add(await Task.Run(() => Convert(job.SourcePath, job.Settings, outputDirectory, format, cancellationToken), cancellationToken));
+            written?.Add(results[^1]);
         }
         progress?.Report(new ExportProgress(jobs.Count, jobs.Count, ""));
         return results;

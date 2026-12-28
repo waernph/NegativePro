@@ -48,6 +48,7 @@ public partial class MainViewModel : ViewModelBase
     {
         _dialogs = dialogs;
         Workspace = workspace;
+        _monitor.Changed += OnWatchedFolderChanged;
         if (IsPhotoWorkspace) Status = "Importera digitala bilder (RAW, TIFF, JPEG) för att börja.";
     }
 
@@ -401,7 +402,7 @@ public partial class MainViewModel : ViewModelBase
         if (_dialogs is null) return;
         var folder = await _dialogs.PickFolderAsync(IsPhotoWorkspace ? "Välj mapp med bilder" : "Välj mapp med negativ");
         if (folder is null) return;
-        AddFiles(Directory.EnumerateFiles(folder).Where(ImageLoader.IsSupported).Order(StringComparer.OrdinalIgnoreCase));
+        WatchFolder(folder);
     }
 
 
@@ -860,10 +861,11 @@ public partial class MainViewModel : ViewModelBase
             if (p.Completed < p.Total) Status = $"Exporterar {p.Completed + 1}/{p.Total}: {p.CurrentFile}";
         });
 
+        var saved = new List<string>();
         try
         {
             var jobs = frames.Select(f => new ExportJob(f.Path, f.Settings)).ToList();
-            var written = await NegativePipeline.ConvertManyAsync(jobs, folder, SelectedFormat, progress, _exportCts.Token);
+            var written = await NegativePipeline.ConvertManyAsync(jobs, folder, SelectedFormat, progress, _exportCts.Token, saved);
             Status = $"Klart! {written.Count} bild(er) sparade i {folder}"
                      + (_skippedUnconverted > 0 ? $" ({_skippedUnconverted} okonverterade hoppades över)" : "");
         }
@@ -877,6 +879,9 @@ public partial class MainViewModel : ViewModelBase
         }
         finally
         {
+            // An export into a watched folder must not come back as a new image.
+            foreach (var path in saved) _catalog?.Ignore(path);
+            if (saved.Count > 0) ScheduleCatalogSave();
             IsExporting = false;
             _exportCts.Dispose();
             _exportCts = null;
