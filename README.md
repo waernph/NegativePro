@@ -39,7 +39,10 @@ Båda verkar på visningsvärdena efter ton och färg och före kurvorna, och f�
   *Sudda* eller genom att hålla Alt. Storlek (`,` / `.` eller Alt + scrollhjul), hårdhet och flöde ställs i panelen.
   *Fyll*, *Töm* och *Invertera* ändrar hela masken, Ctrl+Z ångrar senaste penseldraget och **Visa mask** (M) visar masken
   i rött. Penseldragen sparas som linjer i bildens egna koordinater, så masken stämmer i alla upplösningar och följer med
-  när bilden roteras. Lagren läggs på efter skärpa och brus, före filmkornet. *Kopiera till alla* kopierar inte lagren,
+  när bilden roteras. Masken kan också byggas av gradienter: **Linjär** (dra från full effekt till ingen), **Radial** och
+  **Ellips** (dra från mitten och utåt). Dra i handtagen för att flytta, ändra storlek eller vrida dem efteråt; Skift ger
+  45°-steg för linjär, cirkel när en ellips dras upp och låst vinkel när dess handtag dras. *Mjuk kant* och *Styrka*
+  gäller den markerade gradienten. Gradienter och penseldrag läggs i den ordning de görs, så en gradient kan suddas med penseln. Lagren läggs på efter skärpa och brus, före filmkornet. *Kopiera till alla* kopierar inte lagren,
   eftersom en målad mask hör till en viss bild.
 
 - **Filmkorn** – lägger korn på den färdiga bilden, ovanpå lagren. *Mängd* är styrkan, *Kornstorlek* anges i pixlar i full

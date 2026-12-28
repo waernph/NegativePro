@@ -162,6 +162,9 @@ public partial class MainViewModel : ViewModelBase
         ToolMode.FilmBase => "Dra en ruta över oexponerad film (kanten mellan rutorna). Tips: växla till Original (O) för att se den.",
         ToolMode.Brush when BrushErase => "Sudda i masken · Alt = måla · , . = storlek · Ctrl+Z = ångra · M = mask",
         ToolMode.Brush => "Måla där lagret ska verka · Alt = sudda · , . = storlek · Ctrl+Z = ångra · M = mask",
+        ToolMode.LinearGradient => "Dra från full effekt till ingen · Skift = 45°-steg",
+        ToolMode.RadialGradient => "Dra från mitten och utåt · Alt = sudda",
+        ToolMode.EllipticalGradient => "Dra från mitten och utåt · Skift = cirkel",
         ToolMode.ColourPick => "Klicka eller dra över färgen du vill justera – ett nytt färgområde skapas.",
         ToolMode.GreyPoint when IsPhotoWorkspace => "Klicka eller dra över något som ska vara neutralgrått (sätter vitbalansen).",
         ToolMode.GreyPoint => "Klicka eller dra över något som ska vara neutralgrått.",
@@ -179,6 +182,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsGreyPointTool));
         OnPropertyChanged(nameof(IsColourPickTool));
         OnPropertyChanged(nameof(IsBrushTool));
+        OnGradientToolChanged();
         OnPropertyChanged(nameof(ToolHint));
     }
 
@@ -547,8 +551,8 @@ public partial class MainViewModel : ViewModelBase
                 NormalizedRect? dirty = _fullRenderNeeded ? null : _dirtySinceRender;
                 _fullRenderNeeded = false;
                 _dirtySinceRender = null;
-                // During a brush stroke: no thumbnail or scopes (they follow when the stroke ends).
-                bool painting = _stroke is not null;
+                // During a brush stroke or gradient drag: no thumbnail or scopes (they follow when the stroke ends).
+                bool painting = _stroke is not null || _gradientDrag is { Active: true };
 
                 var result = await Task.Run(() => RenderPreview(source, full, settings, original, scope, converted, mask, maskLayer, dirty, painting));
                 if (frame != SelectedFrame || source != _source) continue;

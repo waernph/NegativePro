@@ -356,11 +356,20 @@
                         <TextBox Text="{Binding LayerName}" x:Name="LayerNameBox" PlaceholderText="Namn" />
 
                         <TextBlock Classes="section" Text="Mask" Margin="0,10,0,4" />
+                        <WrapPanel Orientation="Horizontal">
+                            <ToggleButton Content="Pensel" IsChecked="{Binding IsBrushTool}" Margin="0,0,4,6" ToolTip.Tip="Måla masken för hand (B)" />
+                            <ToggleButton Content="Linjär" IsChecked="{Binding IsLinearTool}" Margin="0,0,4,6"
+                                          ToolTip.Tip="Linjär gradient: dra från full effekt till ingen, t.ex. nedåt över en himmel." />
+                            <ToggleButton Content="Radial" IsChecked="{Binding IsRadialTool}" Margin="0,0,4,6"
+                                          ToolTip.Tip="Rund gradient: dra från mitten och utåt." />
+                            <ToggleButton Content="Ellips" IsChecked="{Binding IsEllipticalTool}" Margin="0,0,0,6"
+                                          ToolTip.Tip="Elliptisk gradient: dra från mitten och utåt, vrid och sträck sedan med handtagen." />
+                        </WrapPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <ToggleButton Content="Pensel" IsChecked="{Binding IsBrushTool}" ToolTip.Tip="B" />
                             <RadioButton GroupName="brushmode" Content="Måla" IsChecked="{Binding IsPaintMode}" />
-                            <RadioButton GroupName="brushmode" Content="Sudda" IsChecked="{Binding IsEraserMode}" ToolTip.Tip="Eller håll Alt när du målar" />
+                            <RadioButton GroupName="brushmode" Content="Sudda" IsChecked="{Binding IsEraserMode}" ToolTip.Tip="Eller håll Alt när du målar eller drar en ny gradient" />
                         </StackPanel>
+                        <StackPanel IsVisible="{Binding !IsGradientTool}">
                         <TextBlock Classes="label" Text="{Binding BrushSize, StringFormat='Storlek  {0:P1}'}" Margin="0,6,0,0"
                                    ToolTip.Tip="Penselns radie i förhållande till bildens långsida" />
                         <Slider Minimum="0" Maximum="1" Value="{Binding BrushSizeSlider}" SmallChange="0.01"
@@ -370,11 +379,26 @@
                         <TextBlock Classes="label" Text="{Binding BrushFlow, StringFormat='Flöde  {0:P0}'}" />
                         <Slider Minimum="0.05" Maximum="1" Value="{Binding BrushFlow}" SmallChange="0.02"
                                 ToolTip.Tip="Hur mycket ett penseldrag lägger till. Lågt flöde = bygg upp masken med flera drag." />
+                        </StackPanel>
+                        <StackPanel IsVisible="{Binding IsGradientTool}">
+                            <StackPanel IsVisible="{Binding ShowGradientSoftness}">
+                                <TextBlock Classes="label" Text="{Binding GradientSoftness, StringFormat='Mjuk kant  {0:P0}'}" Margin="0,6,0,0" />
+                                <Slider Minimum="0" Maximum="1" Value="{Binding GradientSoftness}" SmallChange="0.02"
+                                        ToolTip.Tip="Hur stor del av gradienten som tonas ut. 100 % = tonar hela vägen från mitten." />
+                            </StackPanel>
+                            <TextBlock Classes="label" Text="{Binding GradientStrength, StringFormat='Styrka  {0:P0}'}" Margin="0,6,0,0" />
+                            <Slider Minimum="0.05" Maximum="1" Value="{Binding GradientStrength}" SmallChange="0.02"
+                                    ToolTip.Tip="Hur mycket gradienten lägger till i (eller suddar ur) masken." />
+                            <TextBlock Classes="label" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Text="Dra i handtagen i bilden för att flytta, ändra storlek eller vrida. Skift låser vinkeln." />
+                            <Button Content="Ta bort gradient" Command="{Binding RemoveGradientCommand}" IsEnabled="{Binding HasSelectedGradient}"
+                                    Margin="0,4,0,0" ToolTip.Tip="Tar bort den markerade gradienten. Klicka på ett handtag i bilden för att markera en annan." />
+                        </StackPanel>
                         <WrapPanel Orientation="Horizontal" Margin="0,4,0,0">
                             <Button Content="Fyll" Command="{Binding FillMaskCommand}" Margin="0,0,6,6" ToolTip.Tip="Masken täcker hela bilden – sudda sedan bort där den inte ska verka." />
                             <Button Content="Töm" Command="{Binding ClearMaskCommand}" Margin="0,0,6,6" />
                             <Button Content="Invertera" Command="{Binding InvertMaskCommand}" Margin="0,0,6,6" />
-                            <Button Content="Ångra drag" Command="{Binding UndoStrokeCommand}" IsEnabled="{Binding CanUndoStroke}" Margin="0,0,6,6" ToolTip.Tip="Ctrl+Z" />
+                            <Button Content="Ångra drag" Command="{Binding UndoStrokeCommand}" IsEnabled="{Binding CanUndoStroke}" Margin="0,0,6,6" ToolTip.Tip="Tar bort det senast tillagda penseldraget eller gradienten (Ctrl+Z)" />
                         </WrapPanel>
                         <CheckBox Content="Visa mask (M)" IsChecked="{Binding ShowLayerMask}" ToolTip.Tip="Visar lagrets mask i rött." />
 
@@ -856,7 +880,7 @@
                                     BrushSize="{Binding BrushSize, Mode=TwoWay}"
                                     BrushHardness="{Binding BrushHardness}"
                                     BrushErase="{Binding BrushErase}"
-                                    BrushCommand="{Binding PaintCommand}"
+                                    BrushCommand="{Binding PaintCommand}" Gradients="{Binding Gradients}" GradientCommand="{Binding DragGradientCommand}"
                                     SelectionCommand="{Binding ApplySelectionCommand}" />
             <Border IsVisible="{Binding ShowsNegative}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="24"
                     Background="#CC000000" CornerRadius="4" Padding="10,4" IsHitTestVisible="False">

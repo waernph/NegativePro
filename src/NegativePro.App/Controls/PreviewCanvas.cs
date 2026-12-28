@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
@@ -7,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using NegativePro.App.ViewModels;
 using NegativePro.Core.Imaging;
+using NegativePro.Core.Processing;
 
 namespace NegativePro.App.Controls;
 
@@ -68,6 +71,14 @@ public class PreviewCanvas : Control
     public static readonly StyledProperty<ICommand?> BrushCommandProperty =
         AvaloniaProperty.Register<PreviewCanvas, ICommand?>(nameof(BrushCommand));
 
+    /// <summary>The gradients of the selected layer, drawn with handles while a gradient tool is in use.</summary>
+    public static readonly StyledProperty<IReadOnlyList<GradientView>?> GradientsProperty =
+        AvaloniaProperty.Register<PreviewCanvas, IReadOnlyList<GradientView>?>(nameof(Gradients));
+
+    /// <summary>Gets a <see cref="GradientInput"/> for each step of a gradient drag.</summary>
+    public static readonly StyledProperty<ICommand?> GradientCommandProperty =
+        AvaloniaProperty.Register<PreviewCanvas, ICommand?>(nameof(GradientCommand));
+
     public static readonly StyledProperty<ICommand?> ViewportCommandProperty =
         AvaloniaProperty.Register<PreviewCanvas, ICommand?>(nameof(ViewportCommand));
 
@@ -94,6 +105,7 @@ public class PreviewCanvas : Control
     private double _zoom = 1;                       // 1 = fit
     private Point _center = new(0.5, 0.5);          // normalized image point at the control centre
     private bool _painting;                         // brush drag in progress
+    private (int Index, int Handle)? _gradientDrag; // gradient drag in progress; index −1 = a new gradient
     private Point? _dragStart;                      // tool selection
     private Point _dragCurrent;
     private Point? _panLast;
@@ -105,7 +117,8 @@ public class PreviewCanvas : Control
     {
         AffectsRender<PreviewCanvas>(SourceProperty, VersionProperty, DetailProperty, DetailRectProperty, CropProperty,
             ToolProperty, LoupeProperty, LoupeVersionProperty, LoupeEnabledProperty, ChartAreaProperty,
-            ChartColumnsProperty, ChartRowsProperty, BrushSizeProperty, BrushHardnessProperty, BrushEraseProperty);
+            ChartColumnsProperty, ChartRowsProperty, BrushSizeProperty, BrushHardnessProperty, BrushEraseProperty,
+            GradientsProperty);
         ClipToBoundsProperty.OverrideDefaultValue<PreviewCanvas>(true);
         FocusableProperty.OverrideDefaultValue<PreviewCanvas>(true);
     }
@@ -125,6 +138,8 @@ public class PreviewCanvas : Control
     public double BrushHardness { get => GetValue(BrushHardnessProperty); set => SetValue(BrushHardnessProperty, value); }
     public bool BrushErase { get => GetValue(BrushEraseProperty); set => SetValue(BrushEraseProperty, value); }
     public ICommand? BrushCommand { get => GetValue(BrushCommandProperty); set => SetValue(BrushCommandProperty, value); }
+    public IReadOnlyList<GradientView>? Gradients { get => GetValue(GradientsProperty); set => SetValue(GradientsProperty, value); }
+    public ICommand? GradientCommand { get => GetValue(GradientCommandProperty); set => SetValue(GradientCommandProperty, value); }
     public ICommand? ViewportCommand { get => GetValue(ViewportCommandProperty); set => SetValue(ViewportCommandProperty, value); }
     public bool LoupeEnabled { get => GetValue(LoupeEnabledProperty); set => SetValue(LoupeEnabledProperty, value); }
     public double LoupeSize { get => GetValue(LoupeSizeProperty); set => SetValue(LoupeSizeProperty, value); }
@@ -315,6 +330,7 @@ public class PreviewCanvas : Control
         DrawCrop(context, target);
         DrawChart(context, target);
         DrawSelection(context);
+        DrawGradients(context, target);
         DrawBrush(context, target);
         DrawLoupe(context);
     }
@@ -334,6 +350,100 @@ public class PreviewCanvas : Control
         context.DrawLine(light, new Point(p.X - 3, p.Y), new Point(p.X + 3, p.Y));
         context.DrawLine(light, new Point(p.X, p.Y - 3), new Point(p.X, p.Y + 3));
     }
+
+    #region Gradients
+
+    /// <summary>The handles of a gradient on screen, numbered as in <see cref="MaskGradient.MoveHandle"/>.</summary>
+    private static Point[] Handles(GradientView g, Rect target)
+    {
+        Point P(int i) => new(target.X + g.Points[2 * i] * target.Width, target.Y + g.Points[2 * i + 1] * target.Height);
+        var (a, b) = (P(0), P(1));
+        return g.Shape switch
+        {
+            MaskShape.Linear => [a, b, (a + b) / 2],
+            MaskShape.Elliptical => [a, b, P(2), a * 2 - b, a * 2 - P(2)],
+            _ => [a, b],
+        };
+    }
+
+    /// <summary>The handle under the pointer, the selected gradient first; null = none.</summary>
+    private (int Index, int Handle)? HitGradient(Point p)
+    {
+        var target = ImageRect;
+        foreach (var g in (Gradients ?? []).OrderByDescending(g => g.Selected).ThenByDescending(g => g.Index))
+        {
+            var handles = Handles(g, target);
+            int nearest = Enumerable.Range(0, handles.Length).MinBy(i => Point.Distance(p, handles[i]));
+            if (Point.Distance(p, handles[nearest]) <= 10) return (g.Index, nearest);
+            // A circle can be grabbed anywhere on its edge.
+            if (g.Shape == MaskShape.Radial &&
+                Math.Abs(Point.Distance(p, handles[0]) - Point.Distance(handles[1], handles[0])) <= 6) return (g.Index, 1);
+        }
+        return null;
+    }
+
+    private void DrawGradients(DrawingContext context, Rect target)
+    {
+        if (!Tool.IsGradient() || Gradients is not { } gradients) return;
+        foreach (var g in gradients.OrderBy(g => g.Selected))
+        {
+            var color = g.Erase ? Color.FromRgb(255, 140, 140) : Colors.White;
+            using var _ = context.PushOpacity(g.Selected ? 1 : 0.55);
+            var dark = new Pen(new SolidColorBrush(Color.FromArgb(170, 0, 0, 0)), 3);
+            var light = new Pen(new SolidColorBrush(color), 1.2);
+            var dashed = new Pen(new SolidColorBrush(color), 1.2, new DashStyle([4, 4], 0));
+            var h = Handles(g, target);
+            void Line(Point a, Point b, Pen pen) { context.DrawLine(dark, a, b); context.DrawLine(pen, a, b); }
+
+            if (g.Shape == MaskShape.Linear)
+            {
+                // Full effect behind the solid line, none beyond the dashed one.
+                var along = h[1] - h[0];
+                double length = Math.Max(1e-6, Point.Distance(h[0], h[1]));
+                var across = new Vector(-along.Y, along.X) / length * (target.Width + target.Height);
+                Line(h[0] - across, h[0] + across, light);
+                Line(h[1] - across, h[1] + across, dashed);
+                Line(h[0], h[1], light);
+            }
+            else
+            {
+                Vector a = h[1] - h[0], b = g.Shape == MaskShape.Elliptical ? h[2] - h[0] : new Vector(-a.Y, a.X);
+                var edge = Ellipse(h[0], a, b);
+                context.DrawGeometry(null, dark, edge);
+                context.DrawGeometry(null, light, edge);
+                // Full effect inside the dashed line.
+                if (g.Hardness is > 0.03 and < 0.98)
+                    context.DrawGeometry(null, dashed, Ellipse(h[0], a * g.Hardness, b * g.Hardness));
+            }
+            var fill = new SolidColorBrush(color);
+            var rim = new Pen(new SolidColorBrush(Color.FromArgb(220, 0, 0, 0)), 1.5);
+            foreach (var p in h) context.DrawEllipse(fill, rim, p, 5, 5);
+        }
+    }
+
+    private static StreamGeometry Ellipse(Point centre, Vector a, Vector b)
+    {
+        const int steps = 96;
+        var geometry = new StreamGeometry();
+        using var c = geometry.Open();
+        c.BeginFigure(centre + a, false);
+        for (int i = 1; i < steps; i++)
+            c.LineTo(centre + a * Math.Cos(2 * Math.PI * i / steps) + b * Math.Sin(2 * Math.PI * i / steps));
+        c.EndFigure(true);
+        return geometry;
+    }
+
+    private void SendGradient(BrushPhase phase, Point pos, KeyModifiers modifiers)
+    {
+        var target = ImageRect;
+        if (_gradientDrag is not { } drag || target.Width <= 0) return;
+        var n = ToImage(pos, target);
+        var input = new GradientInput(phase, n.X, n.Y, drag.Index, drag.Handle,
+            modifiers.HasFlag(KeyModifiers.Alt), modifiers.HasFlag(KeyModifiers.Shift));
+        if (GradientCommand?.CanExecute(input) == true) GradientCommand.Execute(input);
+    }
+
+    #endregion
 
     private void SendBrush(BrushPhase phase, Point pos, KeyModifiers modifiers)
     {
@@ -477,6 +587,11 @@ public class PreviewCanvas : Control
             _painting = true;
             SendBrush(BrushPhase.Begin, pos, e.KeyModifiers);
         }
+        else if (Tool.IsGradient() && point.Properties.IsLeftButtonPressed)
+        {
+            _gradientDrag = HitGradient(pos) ?? (-1, 0);
+            SendGradient(BrushPhase.Begin, pos, e.KeyModifiers);
+        }
         else if (Tool != ToolMode.None && point.Properties.IsLeftButtonPressed)
         {
             _dragStart = _dragCurrent = pos;
@@ -505,6 +620,7 @@ public class PreviewCanvas : Control
         }
 
         Cursor = Tool == ToolMode.Brush ? new Cursor(StandardCursorType.None)
+            : Tool.IsGradient() && _gradientDrag is null && HitGradient(pos) is not null ? new Cursor(StandardCursorType.SizeAll)
             : Tool != ToolMode.None ? new Cursor(StandardCursorType.Cross)
             : _zoom > 1.0001 ? new Cursor(StandardCursorType.Hand)
             : Cursor.Default;
@@ -513,6 +629,12 @@ public class PreviewCanvas : Control
         {
             _dragCurrent = pos;
             InvalidateVisual();
+            return;
+        }
+
+        if (_gradientDrag is not null)
+        {
+            SendGradient(BrushPhase.Move, pos, e.KeyModifiers);
             return;
         }
 
@@ -533,6 +655,11 @@ public class PreviewCanvas : Control
     protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
     {
         base.OnPointerCaptureLost(e);
+        if (_gradientDrag is not null)
+        {
+            SendGradient(BrushPhase.End, default, KeyModifiers.None);
+            _gradientDrag = null;
+        }
         if (!_painting) return;
         _painting = false;
         var input = new BrushInput(BrushPhase.End, 0, 0, false);
@@ -557,6 +684,14 @@ public class PreviewCanvas : Control
             Cursor = _zoom > 1.0001 ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
             RequestLoupe();
             InvalidateVisual();
+            return;
+        }
+
+        if (_gradientDrag is not null)
+        {
+            SendGradient(BrushPhase.End, e.GetPosition(this), e.KeyModifiers);
+            _gradientDrag = null;
+            e.Pointer.Capture(null);
             return;
         }
 

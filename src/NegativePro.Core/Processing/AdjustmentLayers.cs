@@ -5,18 +5,25 @@ using NegativePro.Core.Imaging;
 namespace NegativePro.Core.Processing;
 
 /// <summary>
-/// One brush stroke of a layer mask: a polyline in normalized coordinates of the <em>source</em> image (before
-/// rotation/flip, so the mask follows the picture when it is turned), painted with a round brush.
+/// One step of a layer mask: a polyline painted with a round brush, or a gradient (<see cref="Shape"/>). Points are
+/// normalized coordinates of the <em>source</em> image (before rotation/flip, so the mask follows the picture when
+/// it is turned).
 /// </summary>
 public sealed class BrushStroke : IEquatable<BrushStroke>
 {
+    /// <summary>A painted path (the default) or a gradient; decides what <see cref="Points"/> mean.</summary>
+    public MaskShape Shape { get; init; }
+
+    [JsonIgnore]
+    public bool IsGradient => Shape != MaskShape.Brush;
+
     /// <summary>Erases (removes from the mask) instead of painting.</summary>
     public bool Erase { get; init; }
 
-    /// <summary>Brush radius as a fraction of the image's long edge.</summary>
+    /// <summary>Brush radius as a fraction of the image's long edge (not used by gradients).</summary>
     public double Size { get; init; } = 0.05;
 
-    /// <summary>0 = soft edge all the way from the centre, 1 = hard edge.</summary>
+    /// <summary>0 = soft edge all the way from the centre, 1 = hard edge (not used by linear gradients).</summary>
     public double Hardness { get; init; } = 0.5;
 
     /// <summary>How much one stroke adds (or removes), 0..1.</summary>
@@ -25,16 +32,20 @@ public sealed class BrushStroke : IEquatable<BrushStroke>
     /// <summary>The path as x0, y0, x1, y1, … (normalized source coordinates).</summary>
     public double[] Points { get; init; } = [];
 
+    public BrushStroke WithPoints(double[] points) =>
+        new() { Shape = Shape, Erase = Erase, Size = Size, Hardness = Hardness, Flow = Flow, Points = points };
+
     public bool Equals(BrushStroke? other) =>
-        other is not null && Erase == other.Erase && Size == other.Size && Hardness == other.Hardness
+        other is not null && Shape == other.Shape && Erase == other.Erase && Size == other.Size && Hardness == other.Hardness
         && Flow == other.Flow && Points.AsSpan().SequenceEqual(other.Points);
 
     public override bool Equals(object? obj) => Equals(obj as BrushStroke);
 
-    public override int GetHashCode() => HashCode.Combine(Erase, Size, Hardness, Flow, Points.Length);
+    public override int GetHashCode() => HashCode.Combine(Shape, Erase, Size, Hardness, Flow, Points.Length);
 }
 
-/// <summary>A painted layer mask: a start value (empty or filled) plus brush strokes, optionally inverted.</summary>
+/// <summary>A layer mask: a start value (empty or filled) plus brush strokes and gradients in the order they were
+/// added, optionally inverted.</summary>
 public sealed class LayerMask : IEquatable<LayerMask>
 {
     public static LayerMask Empty { get; } = new();
@@ -60,6 +71,15 @@ public sealed class LayerMask : IEquatable<LayerMask>
     /// <summary>Replaces the last stroke (used while a stroke is being painted).</summary>
     public LayerMask WithLastStroke(BrushStroke stroke) =>
         Strokes.Count == 0 ? WithStroke(stroke) : new() { Filled = Filled, Inverted = Inverted, Strokes = [.. Strokes.Take(Strokes.Count - 1), stroke] };
+
+    /// <summary>Replaces step number <paramref name="index"/> (null removes it).</summary>
+    public LayerMask WithStrokeAt(int index, BrushStroke? stroke)
+    {
+        var strokes = Strokes.ToList();
+        if (stroke is null) strokes.RemoveAt(index);
+        else strokes[index] = stroke;
+        return new() { Filled = Filled, Inverted = Inverted, Strokes = strokes };
+    }
 
     public bool Equals(LayerMask? other) =>
         other is not null && Filled == other.Filled && Inverted == other.Inverted && Strokes.SequenceEqual(other.Strokes);
@@ -101,6 +121,7 @@ public sealed class LayerMask : IEquatable<LayerMask>
     /// </summary>
     internal static void ApplyStroke(float[] mask, BrushStroke s, in MaskGeometry g)
     {
+        if (s.IsGradient) { ApplyGradient(mask, s, g); return; }
         if (s.Points.Length < 2) return;
         var area = g.Area;
         double radius = Math.Max(0.5, s.Size * Math.Max(g.FrameWidth, g.FrameHeight));
@@ -164,6 +185,72 @@ public sealed class LayerMask : IEquatable<LayerMask>
             }
             return coverage;
         }, _ => { });
+    }
+
+    /// <summary>Adds a gradient to <paramref name="mask"/> the same way as a stroke: painting adds, erasing removes.</summary>
+    private static void ApplyGradient(float[] mask, BrushStroke s, in MaskGeometry g)
+    {
+        if (s.Points.Length < (s.Shape == MaskShape.Elliptical ? 6 : 4)) return;
+        var area = g.Area;
+        var geometry = g;
+        (double X, double Y) Pixel(int i)
+        {
+            var (u, v) = SourceToOriented(s.Points[2 * i], s.Points[2 * i + 1], geometry.Rotation, geometry.Flip);
+            return (u * geometry.FrameWidth - geometry.OffsetX, v * geometry.FrameHeight - geometry.OffsetY);
+        }
+        var c = Pixel(0);
+        var p1 = Pixel(1);
+        double ax = p1.X - c.X, ay = p1.Y - c.Y;   // linear: start → end, otherwise the first half axis
+        float hard = (float)Math.Clamp(s.Hardness, 0, 0.999);
+        float flow = (float)Math.Clamp(s.Flow, 0, 1);
+        bool erase = s.Erase, linear = s.Shape == MaskShape.Linear;
+
+        // The pixel's position (p, q) is measured along two directions: p = 0..1 along a linear gradient;
+        // p² + q² = 1 on the edge of a circle or ellipse.
+        double px, py, qx = 0, qy = 0;
+        int x0 = area.X, x1 = area.X + area.Width, y0 = area.Y, y1 = area.Y + area.Height;
+        if (linear)
+        {
+            double len2 = ax * ax + ay * ay;
+            if (len2 < 1e-12) return;
+            (px, py) = (ax / len2, ay / len2);
+        }
+        else
+        {
+            double bx = -ay, by = ax;
+            if (s.Shape == MaskShape.Elliptical)
+            {
+                var p2 = Pixel(2);
+                (bx, by) = (p2.X - c.X, p2.Y - c.Y);
+            }
+            double det = ax * by - ay * bx;
+            if (Math.Abs(det) < 1e-12) return;
+            (px, py, qx, qy) = (by / det, -bx / det, -ay / det, ax / det);
+            double reachX = Math.Sqrt(ax * ax + bx * bx), reachY = Math.Sqrt(ay * ay + by * by);
+            x0 = (int)Math.Clamp(Math.Floor(c.X - reachX), x0, x1); x1 = (int)Math.Clamp(Math.Ceiling(c.X + reachX) + 1, x0, x1);
+            y0 = (int)Math.Clamp(Math.Floor(c.Y - reachY), y0, y1); y1 = (int)Math.Clamp(Math.Ceiling(c.Y + reachY) + 1, y0, y1);
+        }
+
+        Parallel.For(y0, y1, y =>
+        {
+            int row = (y - area.Y) * area.Width - area.X;
+            double dy = y + 0.5 - c.Y;
+            for (int x = x0; x < x1; x++)
+            {
+                double dx = x + 0.5 - c.X, p = dx * px + dy * py;
+                float f;
+                if (linear) f = 1f - SmoothStep((float)Math.Clamp(p, 0, 1));
+                else
+                {
+                    double q = dx * qx + dy * qy, d2 = p * p + q * q;
+                    if (d2 >= 1) continue;
+                    float d = (float)Math.Sqrt(d2);
+                    f = d <= hard ? 1f : 1f - SmoothStep((d - hard) / (1f - hard));
+                }
+                ref float m = ref mask[row + x];
+                m = erase ? m * (1f - flow * f) : m + (1f - m) * flow * f;
+            }
+        });
     }
 
     private static float SmoothStep(float t) => t * t * (3f - 2f * t);

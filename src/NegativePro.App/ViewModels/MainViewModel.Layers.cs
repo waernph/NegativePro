@@ -53,7 +53,7 @@ public sealed record BrushInput(BrushPhase Phase, double X, double Y, bool Erase
 
 /// <summary>
 /// Adjustment layers (Foto workspace): a list of layers on top of the background, each with its own tone and
-/// colour adjustments and a mask painted with a brush / eraser in the preview.
+/// colour adjustments and a mask made with a brush / eraser and gradients in the preview.
 /// </summary>
 public partial class MainViewModel
 {
@@ -152,6 +152,7 @@ public partial class MainViewModel
         UpdateSettings(s => (s with { Layers = (s.Layers ?? LayerStack.Empty).With(index, updated) }).WithEnabled(Adjustment.LayersGroup, true));
         LayerItems[index + 1].Load(updated);
         OnPropertyChanged(nameof(CanUndoStroke));
+        RefreshGradients();
     }
 
     partial void OnLayerNameChanged(string value) => UpdateLayer(l => l with { Name = string.IsNullOrWhiteSpace(value) ? l.Name : value.Trim() });
@@ -183,6 +184,7 @@ public partial class MainViewModel
         }
         finally { _suppressSettingSync = was; }
         OnPropertyChanged(nameof(CanUndoStroke));
+        SelectLastGradient();
     }
 
     /// <summary>Called from <see cref="LoadSettingsIntoView"/>: rebuilds the layer list for the shown frame.</summary>
@@ -216,7 +218,8 @@ public partial class MainViewModel
         UpdateSettings(s => (s with { Layers = (s.Layers ?? LayerStack.Empty).With(index, layer) }).WithEnabled(Adjustment.LayersGroup, true));
     }
 
-    /// <summary>Adds an empty layer (nothing painted yet) above the others and selects it with the brush.</summary>
+    /// <summary>Adds an empty layer (nothing painted yet) above the others and selects it with the brush
+    /// (or keeps the gradient tool if that is in use).</summary>
     [RelayCommand]
     private void AddLayer()
     {
@@ -230,7 +233,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasLayers));
         SelectedLayerRow = LayerItems.Count - 1;
         BrushErase = false;
-        Tool = ToolMode.Brush;
+        if (!Tool.IsGradient()) Tool = ToolMode.Brush;
     }
 
     private string NextLayerName()
@@ -286,13 +289,14 @@ public partial class MainViewModel
 
     public bool CanUndoStroke => SelectedLayer?.Mask.Strokes.Count > 0;
 
-    /// <summary>Removes the last brush stroke of the selected layer (Ctrl+Z).</summary>
+    /// <summary>Removes the last added brush stroke or gradient of the selected layer (Ctrl+Z).</summary>
     [RelayCommand]
     private void UndoStroke()
     {
         if (SelectedLayer is not { Mask.Strokes.Count: > 0 } layer) return;
         var mask = layer.Mask;
         UpdateLayer(l => l with { Mask = new LayerMask { Filled = mask.Filled, Inverted = mask.Inverted, Strokes = [.. mask.Strokes.Take(mask.Strokes.Count - 1)] } });
+        SelectLastGradient();
     }
 
     [RelayCommand]
@@ -320,6 +324,14 @@ public partial class MainViewModel
         return NormalizedRect.FromPoints(Math.Min(x0, x1) - rx, Math.Min(y0, y1) - ry, Math.Max(x0, x1) + rx, Math.Max(y0, y1) + ry);
     }
 
+    /// <summary>Painting on the background goes to the top layer, or starts a new one.</summary>
+    private void EnsureLayer()
+    {
+        if (SelectedLayerIndex >= 0) return;
+        if (Layers.Count > 0) SelectedLayerRow = LayerItems.Count - 1;
+        else AddLayer();
+    }
+
     /// <summary>Brush input from the preview: starts, extends or ends a stroke on the selected layer.</summary>
     [RelayCommand]
     private void Paint(BrushInput? input)
@@ -331,12 +343,7 @@ public partial class MainViewModel
         switch (input.Phase)
         {
             case BrushPhase.Begin:
-                // Painting on the background starts a new layer.
-                if (SelectedLayerIndex < 0)
-                {
-                    if (Layers.Count > 0) SelectedLayerRow = LayerItems.Count - 1;
-                    else AddLayer();
-                }
+                EnsureLayer();
                 _stroke = new BrushStroke
                 {
                     Erase = BrushErase != input.Erase,
